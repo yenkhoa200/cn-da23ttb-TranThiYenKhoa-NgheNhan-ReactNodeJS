@@ -2,6 +2,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const pool = require("../config/database");
 const cloudinary = require("../config/cloudinary");
+const { createNotification } = require("../services/notificationService");
 
 const uploadDirectory = path.resolve(__dirname, "..", "uploads", "artisans");
 
@@ -44,7 +45,11 @@ async function uploadMediaToCloudinary(file, folder = "nghenhan/artisan-media") 
     throw error;
   }
 
-  const resourceType = file.mediaType === "video" ? "video" : "image";
+  const resourceType = file.mediaType === "video"
+    ? "video"
+    : file.mediaType === "raw"
+      ? "raw"
+      : "image";
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       { folder, resource_type: resourceType },
@@ -94,6 +99,10 @@ async function ensureCurrentProfileColumns(queryable = pool) {
   );
 }
 
+function splitCraftNames(value) {
+  return [...new Set(value.split(",").map((name) => name.trim()).filter(Boolean))];
+}
+
 function profileQuery(isLegacySchema) {
   if (isLegacySchema) {
     return `SELECT a.account_id AS ma_tk, a.full_name AS ho_ten, a.email,
@@ -132,8 +141,9 @@ function profileQuery(isLegacySchema) {
             WHERE a.account_id = $1 AND lower(a.role) IN ('artisans', 'nghe_nhan')`;
   }
 
-  return `SELECT tk.ma_tk, tk.ho_ten, tk.email, tk.sdt, tk.anh_dai_dien,
-                 nn.ngay_sinh, nn.gioi_tinh, nn.dia_chi, nn.gioi_thieu, nn.so_nam_kn,
+  return `SELECT tk.ma_tk, tk.ho_ten, tk.email, tk.sdt,
+                 avatar.duong_dan_tep AS anh_dai_dien,
+                 nn.ngay_sinh::text AS ngay_sinh, nn.gioi_tinh, nn.dia_chi, nn.gioi_thieu, nn.so_nam_kn,
                  nn.qua_trinh_lam_nghe, nn.lang_nghe_mo_ta,
                  nn.hoat_dong_trai_nghiem_mo_ta,
                  coalesce((
@@ -159,6 +169,7 @@ function profileQuery(isLegacySchema) {
                  ), '[]'::json) AS hoat_dong,
                  nn.trang_thai_xac_minh
           FROM tai_khoan tk
+          LEFT JOIN da_phuong_tien avatar ON avatar.ma_pt = tk.ma_pt_anh_dai_dien
           LEFT JOIN nghe_nhan nn ON nn.ma_nn = tk.ma_tk
           WHERE tk.ma_tk = $1 AND tk.vai_tro = 'nghe_nhan'`;
 }
@@ -202,6 +213,7 @@ const artisanProfileController = {
     const experienceDescription = typeof req.body.experienceDescription === "string"
       ? req.body.experienceDescription.trim()
       : "";
+    const craftNames = splitCraftNames(craftName);
     const years = Number(req.body.yearsOfExperience);
 
     if (!name || name.length > 100) {
@@ -227,16 +239,26 @@ const artisanProfileController = {
       return res.status(400).json({ success: false, message: "Ngày sinh không hợp lệ hoặc nằm trong tương lai." });
     }
 
-    if (
-      address.length > 255
-      || introduction.length > 10000
-      || careerHistory.length > 10000
-      || craftVillageDescription.length > 1000
-      || craftVillageName.length > 150
-      || craftName.length > 150
-      || experienceDescription.length > 10000
-    ) {
-      return res.status(400).json({ success: false, message: "Một hoặc nhiều thông tin vượt quá độ dài cho phép." });
+    const lengthLimits = [
+      { label: "Địa chỉ hoạt động / đón khách", value: address, max: 255 },
+      { label: "Giới thiệu bản thân", value: introduction, max: 10000 },
+      { label: "Hành trình gìn giữ và truyền nghề", value: careerHistory, max: 10000 },
+      { label: "Mô tả làng nghề", value: craftVillageDescription, max: 1000 },
+      { label: "Tên làng nghề", value: craftVillageName, max: 150 },
+      { label: "Mô tả hoạt động trải nghiệm", value: experienceDescription, max: 10000 },
+    ];
+    const exceededLimits = lengthLimits.filter(({ value, max }) => value.length > max);
+    const longCraftNames = craftNames.filter((craft) => craft.length > 150);
+    const exceededDetails = [
+      ...exceededLimits.map(({ label, value, max }) => `${label} (${value.length}/${max} ký tự)`),
+      ...longCraftNames.map((craft) => `Nghề truyền thống (${craft.length}/150 ký tự)`),
+    ];
+
+    if (exceededDetails.length) {
+      return res.status(400).json({
+        success: false,
+        message: `Các mục sau vượt quá giới hạn độ dài: ${exceededDetails.join(", ")}.`,
+      });
     }
 
     if (!Number.isInteger(years) || years < 0 || years > 32767) {
@@ -345,13 +367,21 @@ const artisanProfileController = {
             }
           });
         }
-        if (craftName) {
+        await client.query(
+          `DELETE FROM artisan_crafts ac
+           USING traditional_crafts tc
+           WHERE ac.craft_id = tc.craft_id
+             AND ac.artisan_id = $1
+             AND NOT (tc.craft_name = ANY($2::text[]))`,
+          [req.user.id, craftNames]
+        );
+        for (const currentCraftName of craftNames) {
           await client.query(
             `INSERT INTO traditional_crafts (craft_name)
              VALUES ($1)
              ON CONFLICT (craft_name) DO UPDATE SET craft_name = EXCLUDED.craft_name
              RETURNING craft_id`,
-            [craftName]
+            [currentCraftName]
           ).then(async ({ rows }) => {
             if (rows[0]?.craft_id) {
               await client.query(
@@ -365,7 +395,6 @@ const artisanProfileController = {
         }
       } else {
         let villageId = null;
-        let craftId = null;
 
         if (craftVillageName) {
           const province = (address || "Chưa cập nhật").slice(0, 100);
@@ -388,15 +417,23 @@ const artisanProfileController = {
           }
         }
 
-        if (craftName) {
+        await client.query(
+          `DELETE FROM nghe_nhan_nghe nnn
+           USING nghe_truyen_thong nt
+           WHERE nnn.ma_nghe = nt.ma_nghe
+             AND nnn.ma_nn = $1
+             AND NOT (nt.ten_nghe = ANY($2::text[]))`,
+          [req.user.id, craftNames]
+        );
+        for (const currentCraftName of craftNames) {
           const craftResult = await client.query(
             `INSERT INTO nghe_truyen_thong (ten_nghe)
              VALUES ($1)
              ON CONFLICT (ten_nghe) DO UPDATE SET ten_nghe = EXCLUDED.ten_nghe
              RETURNING ma_nghe`,
-            [craftName]
+            [currentCraftName]
           );
-          craftId = craftResult.rows[0]?.ma_nghe || null;
+          const craftId = craftResult.rows[0]?.ma_nghe || null;
           if (craftId) {
             await client.query(
               `INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe)
@@ -432,6 +469,8 @@ const artisanProfileController = {
     }
 
     let uploadedFile;
+    let client;
+    let transactionStarted = false;
     try {
       try {
         uploadedFile = await uploadMediaToCloudinary(req.file, "nghenhan/artisan-avatars");
@@ -443,57 +482,72 @@ const artisanProfileController = {
       }
 
       const isLegacySchema = await usesLegacySchema();
-      const result = isLegacySchema
-        ? await pool.query(
+      let avatarUrl;
+      if (isLegacySchema) {
+        const result = await pool.query(
           `UPDATE accounts
            SET avatar_url = $1
            WHERE account_id = $2 AND lower(role) IN ('artisans', 'nghe_nhan')
            RETURNING avatar_url AS anh_dai_dien`,
           [uploadedFile.secure_url, req.user.id]
-        )
-        : await pool.query(
-          `WITH previous AS (
-             SELECT anh_dai_dien_public_id, anh_dai_dien_resource_type
-             FROM tai_khoan
-             WHERE ma_tk = $4 AND vai_tro = 'nghe_nhan'
-           ), updated AS (
-             UPDATE tai_khoan
-             SET anh_dai_dien = $1,
-                 anh_dai_dien_public_id = $2,
-                 anh_dai_dien_resource_type = $3
-             WHERE ma_tk = $4 AND vai_tro = 'nghe_nhan'
-             RETURNING anh_dai_dien
-           )
-           SELECT updated.anh_dai_dien,
-                  previous.anh_dai_dien_public_id,
-                  previous.anh_dai_dien_resource_type
-           FROM updated CROSS JOIN previous`,
-          [uploadedFile.secure_url, uploadedFile.public_id, uploadedFile.resource_type, req.user.id]
         );
 
-      if (!result.rowCount) {
-        await removeCloudinaryMedia(uploadedFile);
-        return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ nghệ nhân." });
-      }
-
-      const previousAvatar = !isLegacySchema && result.rows[0].anh_dai_dien_public_id
-        ? {
-          public_id: result.rows[0].anh_dai_dien_public_id,
-          resource_type: result.rows[0].anh_dai_dien_resource_type,
+        if (!result.rowCount) {
+          await removeCloudinaryMedia(uploadedFile);
+          uploadedFile = null;
+          return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ nghệ nhân." });
         }
-        : null;
-      if (previousAvatar && previousAvatar.public_id !== uploadedFile.public_id) {
-        await removeCloudinaryMedia(previousAvatar);
+
+        avatarUrl = result.rows[0].anh_dai_dien;
+      } else {
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionStarted = true;
+
+        const mediaResult = await client.query(
+          `INSERT INTO da_phuong_tien
+             (ma_tk_tai_len, loai_tu_lieu, duong_dan_tep, chu_thich,
+              cloudinary_public_id, cloudinary_resource_type)
+           VALUES ($1, 'hinh_anh', $2, 'Ảnh đại diện', $3, $4)
+           RETURNING ma_pt, duong_dan_tep`,
+          [req.user.id, uploadedFile.secure_url, uploadedFile.public_id, uploadedFile.resource_type]
+        );
+        const accountResult = await client.query(
+          `UPDATE tai_khoan
+           SET ma_pt_anh_dai_dien = $1
+           WHERE ma_tk = $2 AND vai_tro = 'nghe_nhan'
+           RETURNING ma_tk`,
+          [mediaResult.rows[0].ma_pt, req.user.id]
+        );
+
+        if (!accountResult.rowCount) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          await removeCloudinaryMedia(uploadedFile);
+          uploadedFile = null;
+          return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ nghệ nhân." });
+        }
+
+        await client.query("COMMIT");
+        transactionStarted = false;
+        avatarUrl = mediaResult.rows[0].duong_dan_tep;
       }
 
       return res.status(200).json({
         success: true,
         message: "Đã cập nhật ảnh đại diện.",
-        data: { avatarUrl: result.rows[0].anh_dai_dien },
+        data: { avatarUrl },
       });
     } catch (error) {
+      if (transactionStarted && client) {
+        await client.query("ROLLBACK").catch((rollbackError) => {
+          console.error("Không thể hoàn tác cập nhật ảnh đại diện:", rollbackError);
+        });
+      }
       if (uploadedFile?.public_id) await removeCloudinaryMedia(uploadedFile);
       return next(error);
+    } finally {
+      if (client) client.release();
     }
   },
 
@@ -803,7 +857,9 @@ const artisanProfileController = {
                   coalesce(dg.noi_dung_danh_gia, '') AS comment,
                   dg.ngay_danh_gia AS "createdAt",
                   visitor.ho_ten AS "visitorName",
-                  visitor.anh_dai_dien AS "visitorAvatar",
+                  (SELECT avatar.duong_dan_tep
+                   FROM da_phuong_tien avatar
+                   WHERE avatar.ma_pt = visitor.ma_pt_anh_dai_dien) AS "visitorAvatar",
                   CASE
                     WHEN dg.ma_nn IS NOT NULL THEN 'artisan'
                     WHEN dg.ma_sp IS NOT NULL THEN 'product'
@@ -1044,7 +1100,7 @@ const artisanProfileController = {
           : `SELECT COUNT(*)::int AS total
              FROM da_phuong_tien
              WHERE ma_nn = $1
-               AND loai_tu_lieu IN ('hinh_anh', 'tai_lieu', 'link')`,
+               AND loai_tu_lieu IN ('hinh_anh', 'tai_lieu', 'minh_chung_file', 'minh_chung_link')`,
         [req.user.id]
       );
 
@@ -1080,7 +1136,7 @@ const artisanProfileController = {
       return res.status(200).json({
         success: true,
         message: "Đã gửi hồ sơ cho Admin xét duyệt.",
-        status: result.rows[0].trang_thai_xac_minh,
+        data: { status: result.rows[0].trang_thai_xac_minh },
       });
     } catch (error) {
       return next(error);
@@ -1093,6 +1149,7 @@ const artisanProfileController = {
       if (isLegacySchema) {
         const result = await pool.query(
           `SELECT a.account_id AS id, a.full_name AS ho_ten, a.email, a.phone_number AS sdt,
+                  lower(a.account_status) AS trang_thai_tk,
                   a.avatar_url AS anh_dai_dien, ar.address AS dia_chi, ar.introduction AS gioi_thieu,
                   ar.years_of_experience AS so_nam_kn, ar.craft_background AS qua_trinh_lam_nghe,
                   ar.verification_status AS trang_thai_xac_minh,
@@ -1100,9 +1157,10 @@ const artisanProfileController = {
                             FROM artisan_crafts ac
                             JOIN traditional_crafts tc ON tc.craft_id = ac.craft_id
                             WHERE ac.artisan_id = a.account_id), '') AS nghe_truyen_thong,
-                  coalesce((SELECT json_agg(json_build_object('url', mf.file_url, 'caption', mf.caption, 'type', mf.media_type)
+                  coalesce((SELECT json_agg(json_build_object('url', mf.file_url, 'caption', mf.caption, 'type', mf.media_type))
                              FROM media_files mf
-                             WHERE mf.uploaded_by_account_id = a.account_id), '[]'::json) AS tai_lieu
+                             WHERE mf.uploaded_by_account_id = a.account_id
+                               AND mf.media_type IN ('hinh_anh', 'minh_chung_file', 'minh_chung_link')), '[]'::json) AS tai_lieu
            FROM accounts a
            JOIN artisans ar ON ar.artisan_id = a.account_id
            WHERE lower(a.role) IN ('artisans', 'nghe_nhan')
@@ -1112,8 +1170,10 @@ const artisanProfileController = {
       }
 
       const result = await pool.query(
-        `SELECT tk.ma_tk AS id, tk.ho_ten, tk.email, tk.sdt, tk.anh_dai_dien,
-                nn.ngay_sinh, nn.gioi_tinh, nn.dia_chi, nn.gioi_thieu, nn.so_nam_kn,
+        `SELECT tk.ma_tk AS id, tk.ho_ten, tk.email, tk.sdt,
+                lower(tk.trang_thai_tk) AS trang_thai_tk,
+                avatar.duong_dan_tep AS anh_dai_dien,
+                nn.ngay_sinh::text AS ngay_sinh, nn.gioi_tinh, nn.dia_chi, nn.gioi_thieu, nn.so_nam_kn,
                 nn.qua_trinh_lam_nghe, nn.lang_nghe_mo_ta, nn.hoat_dong_trai_nghiem_mo_ta,
                 nn.trang_thai_xac_minh,
                 coalesce((SELECT string_agg(DISTINCT nt.ten_nghe, ', ')
@@ -1126,10 +1186,12 @@ const artisanProfileController = {
                           WHERE nnln.ma_nn = tk.ma_tk), '') AS lang_nghe,
                 coalesce((SELECT json_agg(json_build_object(
                             'url', dp.duong_dan_tep, 'caption', dp.chu_thich,
-                            'type', dp.loai_tu_lieu, 'uploaded_at', dp.ngay_tai)
+                            'type', dp.loai_tu_lieu, 'uploaded_at', dp.ngay_tai_len))
                           FROM da_phuong_tien dp
-                          WHERE dp.ma_nn = tk.ma_tk), '[]'::json) AS tai_lieu
+                          WHERE dp.ma_nn = tk.ma_tk
+                            AND dp.loai_tu_lieu IN ('hinh_anh', 'minh_chung_file', 'minh_chung_link')), '[]'::json) AS tai_lieu
          FROM tai_khoan tk
+         LEFT JOIN da_phuong_tien avatar ON avatar.ma_pt = tk.ma_pt_anh_dai_dien
          JOIN nghe_nhan nn ON nn.ma_nn = tk.ma_tk
          WHERE tk.vai_tro = 'nghe_nhan'
          ORDER BY nn.trang_thai_xac_minh = 'cho_xac_minh' DESC, tk.ma_tk DESC`
@@ -1148,18 +1210,30 @@ const artisanProfileController = {
     if (!["da_xac_minh", "tu_choi"].includes(status)) {
       return res.status(400).json({ success: false, message: "Trạng thái xét duyệt không hợp lệ." });
     }
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    if (status === "tu_choi" && !reason) {
+      return res.status(400).json({ success: false, message: "Vui lòng nhập lý do từ chối hồ sơ." });
+    }
+    if (reason.length > 2000) {
+      return res.status(400).json({ success: false, message: "Lý do từ chối không được vượt quá 2.000 ký tự." });
+    }
 
+    let client;
+    let transactionStarted = false;
     try {
-      const isLegacySchema = await usesLegacySchema();
+      client = await pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+      const isLegacySchema = await usesLegacySchema(client);
       const result = isLegacySchema
-        ? await pool.query(
+        ? await client.query(
           `UPDATE artisans
            SET verification_status = $1
            WHERE artisan_id = $2
            RETURNING verification_status AS trang_thai_xac_minh`,
           [status, req.params.id]
         )
-        : await pool.query(
+        : await client.query(
           `UPDATE nghe_nhan
            SET trang_thai_xac_minh = $1,
                ma_quan_tri_xac_minh = $2,
@@ -1170,15 +1244,40 @@ const artisanProfileController = {
         );
 
       if (!result.rowCount) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
         return res.status(404).json({ success: false, message: "Không tìm thấy hồ sơ nghệ nhân." });
       }
+      const rejected = status === "tu_choi";
+      // Trạng thái xét duyệt và thông báo phản hồi được lưu nguyên tử trong cùng giao dịch.
+      await createNotification(client, {
+        recipientRole: "nghe_nhan",
+        recipientId: req.params.id,
+        type: rejected ? "ho_so_nghe_nhan_bi_tu_choi" : "ho_so_nghe_nhan_duoc_xac_minh",
+        title: rejected ? "Hồ sơ nghệ nhân cần được chỉnh sửa" : "Hồ sơ nghệ nhân đã được xác minh",
+        message: rejected
+          ? `Hồ sơ của bạn bị từ chối. Lý do: ${reason} Vui lòng chỉnh sửa hồ sơ và gửi lại để xét duyệt.`
+          : "Hồ sơ nghệ nhân của bạn đã được xác minh.",
+        href: "/artisan/profile",
+        entityId: req.params.id,
+      });
+      await client.query("COMMIT");
+      transactionStarted = false;
+
       return res.status(200).json({
         success: true,
-        message: status === "da_xac_minh" ? "Đã xác minh hồ sơ nghệ nhân." : "Đã từ chối xác minh hồ sơ nghệ nhân.",
+        message: rejected ? "Đã từ chối xác minh hồ sơ nghệ nhân." : "Đã xác minh hồ sơ nghệ nhân.",
         status: result.rows[0].trang_thai_xac_minh,
       });
     } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK").catch((rollbackError) => {
+          console.error("Không thể hoàn tác cập nhật trạng thái hồ sơ nghệ nhân:", rollbackError);
+        });
+      }
       return next(error);
+    } finally {
+      if (client) client.release();
     }
   },
 };

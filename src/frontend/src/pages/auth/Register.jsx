@@ -14,7 +14,7 @@ import {
 import "../../styles/Login.css";
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "../../routes/path.js";
-import { registerTourist, saveAuthSession } from "../../services/authService.js";
+import { registerTourist } from "../../services/authService.js";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -37,14 +37,23 @@ export default function Register() {
 
     try {
       const formData = new FormData(event.currentTarget);
-      const session = await registerTourist({
+      await registerTourist({
         name: formData.get("name"),
         email: formData.get("email"),
         phone: formData.get("phone"),
         password,
       });
-      saveAuthSession(session);
-      navigate(ROUTES.TOURIST, { replace: true });
+      window.localStorage.removeItem("auth-token");
+      window.localStorage.removeItem("auth-user");
+      navigate(ROUTES.LOGIN, {
+        replace: true,
+        state: {
+          notice: {
+            type: "success",
+            message: "Đăng ký thành công. Vui lòng đăng nhập bằng tài khoản du khách vừa tạo.",
+          },
+        },
+      });
     } catch (error) {
       setStatusMessage(error.message);
     } finally {

@@ -245,7 +245,7 @@ function RegistrationDetailView({
                         <td>
                           <div className="registration-detail-guest-name">
                             <strong>{booking.name}</strong>
-                            {!showPendingOnly && booking.status !== "confirmed" && (
+                            {!showPendingOnly && bookingStatusLabels[booking.status] && (
                               <span className={`registration-booking-status ${booking.status}`}>
                                 {bookingStatusLabels[booking.status]}
                               </span>

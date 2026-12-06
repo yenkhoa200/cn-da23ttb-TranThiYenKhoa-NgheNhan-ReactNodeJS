@@ -441,6 +441,19 @@ function readStorage(key, fallback) {
   }
 }
 
+function toBookingNotification(event) {
+  return {
+    id: event.id,
+    bookingId: event.bookingId,
+    activityTitle: event.activityTitle,
+    status: event.status,
+    changedAt: event.changedAt,
+    message: event.message,
+    reason: event.reason,
+    read: false,
+  };
+}
+
 function publicMediaUrl(url) {
   return url ? getProfileImageUrl(url) : "";
 }
@@ -467,8 +480,9 @@ export default function TouristHome() {
   const segments = location.pathname.split("/").filter(Boolean);
   const view = segments[1] || "home";
   const detailId = segments[2] || "";
-  const [query, setQuery] = useState("");
-  const [searchType, setSearchType] = useState("Tất cả");
+  const initialSearchParams = new URLSearchParams(location.search);
+  const [query, setQuery] = useState(() => initialSearchParams.get("q") || "");
+  const [searchType, setSearchType] = useState(() => initialSearchParams.get("type") || "Tất cả");
   const [mediaType, setMediaType] = useState("Tất cả");
   const [databaseProducts, setDatabaseProducts] = useState([]);
   const [databaseActivities, setDatabaseActivities] = useState([]);
@@ -495,6 +509,13 @@ export default function TouristHome() {
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState(() => getTouristProfile(authUser));
   const [profileDraft, setProfileDraft] = useState(profile);
+
+  useEffect(() => {
+    if (view !== "search") return;
+    const params = new URLSearchParams(location.search);
+    setQuery(params.get("q") || "");
+    setSearchType(params.get("type") || "Tất cả");
+  }, [location.search, view]);
 
   useEffect(() => {
     let ignore = false;
@@ -557,7 +578,7 @@ export default function TouristHome() {
       artisan: item.artisan,
       craft: item.craft || item.category,
       craftId: relatedCraft?.id,
-      image: gallery[0] || logoImg,
+      image: gallery[0] || publicMediaUrl(item.artisan_image) || logoImg,
       gallery,
       video,
       material: item.material,
@@ -583,6 +604,7 @@ export default function TouristHome() {
         durationHours: Number(item.duration) / 60,
         maxParticipants: item.max_participants,
         schedule: item.schedule,
+        requirements: item.requirements || "",
         minimumAge: item.requirements || "Không có yêu cầu đặc biệt",
         image: publicMediaUrl(item.image) || gallery[0] || logoImg,
         gallery,
@@ -622,11 +644,16 @@ export default function TouristHome() {
       .map((entry) => publicMediaUrl(entry.url))
       .filter(Boolean);
     const categoryMap = {
-      cau_chuyen: "Câu chuyện làng nghề",
-      kien_thuc: "Tri thức văn hóa",
-      phong_tuc: "Phong tục và tập quán",
-      ky_thuat: "Nghề truyền thống",
-      khac: "Giá trị văn hóa",
+      cau_chuyen_nghe: "Câu chuyện và nghề truyền thống",
+      gia_tri_van_hoa: "Giá trị văn hóa",
+      hanh_trinh_nghe_nhan: "Hành trình nghệ nhân",
+      quy_trinh_ky_thuat: "Quy trình và kỹ thuật làm nghề",
+      phong_tuc_le_hoi: "Phong tục và Lễ hội",
+      khac: "Khác",
+      cau_chuyen: "Câu chuyện và nghề truyền thống",
+      kien_thuc: "Giá trị văn hóa",
+      phong_tuc: "Phong tục và Lễ hội",
+      ky_thuat: "Quy trình và kỹ thuật làm nghề",
     };
     return {
       id: `story-${item.id}`,
@@ -683,7 +710,9 @@ export default function TouristHome() {
         id: `product-media-${entry.id}`,
         title: entry.caption || item.title,
         type: entry.type === "video" ? "Video" : "Hình ảnh",
-        image: entry.type === "hinh_anh" ? publicMediaUrl(entry.url) : logoImg,
+        image: entry.type === "hinh_anh"
+          ? publicMediaUrl(entry.url)
+          : publicMediaUrl(item.artisan_image) || logoImg,
         videoUrl: entry.type === "video" ? publicMediaUrl(entry.url) : "",
       }))),
     ...databaseActivities.flatMap((item) => (item.media || [])
@@ -746,6 +775,7 @@ export default function TouristHome() {
             bookingId: String(booking.id),
             activityTitle: booking.activity_title,
             status: event.status,
+            currentStatus: booking.status,
             changedAt: event.changedAt,
             message: `${statusMessages[event.status]}: ${booking.activity_title}.`,
             reason: event.reason || "",
@@ -755,6 +785,21 @@ export default function TouristHome() {
         if (seenIds === null) {
           seenBookingEventsRef.current = new Set(currentIds);
           window.localStorage.setItem(seenBookingEventsKey, JSON.stringify(currentIds));
+          const currentDecisions = events.filter((event) =>
+            ["confirmed", "rejected"].includes(event.status)
+            && event.status === event.currentStatus);
+          if (currentDecisions.length) {
+            setBookingNotifications((current) => {
+              const currentItems = current.scope === scope ? current.items : storedNotifications;
+              const existingIds = new Set(currentItems.map((item) => item.id));
+              const added = currentDecisions
+                .filter((event) => !existingIds.has(event.id))
+                .map(toBookingNotification);
+              const updated = [...added.reverse(), ...currentItems].slice(0, 20);
+              window.localStorage.setItem(notificationStorageKey, JSON.stringify(updated));
+              return { scope, items: updated };
+            });
+          }
           setBookingNotificationError("");
           return;
         }
@@ -771,7 +816,7 @@ export default function TouristHome() {
             const existingIds = new Set(currentItems.map((item) => item.id));
             const added = newEvents
               .filter((event) => !existingIds.has(event.id))
-              .map((event) => ({ ...event, read: false }));
+              .map(toBookingNotification);
             const updated = [...added.reverse(), ...currentItems].slice(0, 20);
             window.localStorage.setItem(notificationStorageKey, JSON.stringify(updated));
             return { scope, items: updated };
@@ -855,8 +900,10 @@ export default function TouristHome() {
 
   const submitSearch = (event) => {
     event.preventDefault();
-    setSearchType("Tất cả");
-    navigate("/tourist/search");
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (searchType !== "Tất cả") params.set("type", searchType);
+    navigate(`/tourist/search${params.toString() ? `?${params}` : ""}`);
   };
 
   const data = {

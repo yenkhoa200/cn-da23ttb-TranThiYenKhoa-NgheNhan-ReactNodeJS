@@ -3,6 +3,23 @@ import logoImg from "../../assets/icons/logo_v1.png";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "../../routes/path.js";
+import productService from "../../services/productService.js";
+import artisanExperienceService from "../../services/artisanExperienceService.js";
+import touristContentService from "../../services/touristContentService.js";
+import { getProfileImageUrl } from "../../services/artisanProfileService.js";
+
+function publicMediaUrl(url) {
+  return url ? getProfileImageUrl(url) : "";
+}
+
+const storyCategoryLabels = {
+  cau_chuyen_nghe: "Câu chuyện và nghề truyền thống",
+  gia_tri_van_hoa: "Giá trị văn hóa",
+  hanh_trinh_nghe_nhan: "Hành trình nghệ nhân",
+  quy_trinh_ky_thuat: "Quy trình và kỹ thuật làm nghề",
+  phong_tuc_le_hoi: "Phong tục và Lễ hội",
+  khac: "Khác",
+};
 
 const crafts = [
   {
@@ -174,44 +191,6 @@ function Header() {
 }
 
 
-function SearchPanel() {
-  return (
-    <form
-      className="search-panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        document.getElementById("crafts")?.scrollIntoView({
-          behavior: "smooth",
-        });
-      }}
-    >
-      <div className="search-tabs">
-        <span>Tìm kiếm:</span>
-        <span className="selected">Nghệ nhân</span>
-        <span>Làng nghề</span>
-        <span>Sản phẩm</span>
-        <span>Câu chuyện văn hóa</span>
-        <span>Hoạt động trải nghiệm</span>
-      </div>
-
-      <div className="search-fields">
-        <input
-          type="search"
-          aria-label="Tìm nghệ nhân, làng nghề hoặc sản phẩm"
-          placeholder="Bạn muốn khám phá nghệ nhân, làng nghề hay câu chuyện nào?"
-        />
-
-        <button className="button search-button" type="submit">
-          Tìm kiếm
-        </button>
-
-
-      </div>
-    </form>
-  );
-}
-
-
 const heroSlides = [
   {
     image:
@@ -267,15 +246,18 @@ function HeroSlider() {
           <img src={slide.image} alt={slide.title} />
 
           <div className="hero-slide-overlay">
-            <span>KHÁM PHÁ TINH HOA VIỆT</span>
-            <h2>{slide.title}</h2>
-            <p>{slide.description}</p>
+            <span className="hero-slide-eyebrow">KHÁM PHÁ TINH HOA VĂN HÓA VIỆT</span>
+            <h2>
+              <span>Chạm vào di sản,</span>
+              <em>kết nối tinh hoa Việt</em>
+            </h2>
+            <p>Gặp gỡ nghệ nhân, khám phá làng nghề và trải nghiệm những giá trị văn hóa truyền thống Việt Nam.</p>
           </div>
         </div>
       ))}
 
       <a className="button hero-cta" href="#artisans">
-        Khám phá văn hóa Việt <span aria-hidden="true">➜</span>
+        Khám phá ngay <span aria-hidden="true">→</span>
       </a>
 
       <button
@@ -317,19 +299,14 @@ function HeroSlider() {
 
 function Hero() {
   return (
-    <>
-      <section className="hero" id="home">
-        <HeroSlider />
-      </section>
-
-      <div className="search-wrap">
-        <SearchPanel />
-      </div>
-    </>
+    <section className="hero" id="home">
+      <HeroSlider />
+    </section>
   );
 }
 
-function CraftSection() {
+function CraftSection({ items }) {
+  const visibleCrafts = items.length ? items : crafts;
   return (
     <section className="section section-green" id="crafts">
       <SectionHeading
@@ -341,8 +318,8 @@ function CraftSection() {
       />
 
       <div className="craft-grid">
-        {crafts.map((craft) => (
-          <a className="craft-card" href="#stories" key={craft.title}>
+        {visibleCrafts.map((craft) => (
+          <Link className="craft-card" to="/tourist/traditional-crafts" key={craft.title}>
             <img src={craft.image} alt={craft.title} loading="lazy" />
             <div className="craft-overlay" />
             <span className="image-tag">{craft.category}</span>
@@ -351,14 +328,15 @@ function CraftSection() {
               <h3>{craft.title}</h3>
               <p>{craft.location}</p>
             </div>
-          </a>
+          </Link>
         ))}
       </div>
     </section>
   );
 }
 
-function ArtisanSection() {
+function ArtisanSection({ items }) {
+  const visibleArtisans = items.length ? items : artisans;
   return (
     <section className="section" id="artisans">
       <SectionHeading
@@ -370,7 +348,7 @@ function ArtisanSection() {
       />
 
       <div className="artisan-grid">
-        {artisans.map((artisan) => (
+        {visibleArtisans.map((artisan) => (
           <article className="artisan-card" key={artisan.name}>
             <div className="artisan-image">
               <img src={artisan.image} alt={artisan.name} loading="lazy" />
@@ -388,11 +366,13 @@ function ArtisanSection() {
             </div>
 
             <div className="artisan-content">
-              <span className="artisan-rating">★ 4.9 <small>(120 nhận xét)</small></span>
+              <span className="artisan-rating">
+                ★ {artisan.rating || "4.9"} <small>({artisan.reviews ?? 120} nhận xét)</small>
+              </span>
               <h3>{artisan.name}</h3>
               <p>{artisan.craft}</p>
               <span className="artisan-place">⌖ {artisan.place}</span>
-              <a className="outline-button" href="#artisans">Xem hồ sơ nghệ nhân ↗</a>
+              <Link className="outline-button" to={`/tourist/artisan/${artisan.id}`}>Xem hồ sơ nghệ nhân ↗</Link>
             </div>
           </article>
         ))}
@@ -401,7 +381,8 @@ function ArtisanSection() {
   );
 }
 
-function ProductSection() {
+function ProductSection({ items }) {
+  const visibleProducts = items.length ? items : products;
   return (
     <section className="section product-section" id="products">
       <SectionHeading
@@ -413,22 +394,23 @@ function ProductSection() {
       />
 
       <div className="product-grid">
-        {products.map((product) => (
-          <a className="product-card" href="#products" key={product.title}>
+        {visibleProducts.map((product) => (
+          <Link className="product-card" to={product.id ? `/tourist/product/${product.id}` : "/tourist/products"} key={product.title}>
             <img src={product.image} alt={product.title} loading="lazy" />
             <div className="product-info">
               <span>{product.category}</span>
               <h3>{product.title}</h3>
               <span className="product-arrow" aria-hidden="true">↗</span>
             </div>
-          </a>
+          </Link>
         ))}
       </div>
     </section>
   );
 }
 
-function ActivitySection() {
+function ActivitySection({ items }) {
+  const visibleActivities = items.length ? items : activities;
   return (
     <section className="section section-tinted" id="activities">
       <SectionHeading
@@ -440,7 +422,7 @@ function ActivitySection() {
       />
 
       <div className="activity-grid">
-        {activities.map((activity) => (
+        {visibleActivities.map((activity) => (
           <article className="activity-card" key={activity.title}>
             <div className="activity-image">
               <img src={activity.image} alt={activity.title} loading="lazy" />
@@ -449,13 +431,15 @@ function ActivitySection() {
             <div className="activity-content">
               <span className="activity-location">⌖ {activity.place}</span>
               <h3>{activity.title}</h3>
-              <p>Khám phá kỹ thuật truyền thống cùng nghệ nhân địa phương.</p>
+              <p>{activity.description || "Khám phá kỹ thuật truyền thống cùng nghệ nhân địa phương."}</p>
               <div className="activity-bottom">
                 <div>
                   <small>Giá tham khảo từ</small>
                   <strong>{activity.price}</strong>
                 </div>
-                <Link className="button" to={ROUTES.REGISTER}>Đăng ký tham gia</Link>
+                <Link className="button" to={activity.id ? `/tourist/activity/${activity.id}` : ROUTES.REGISTER}>
+                  {activity.id ? "Xem hoạt động" : "Đăng ký tham gia"}
+                </Link>
               </div>
             </div>
           </article>
@@ -465,8 +449,9 @@ function ActivitySection() {
   );
 }
 
-function StorySection() {
-  const [featuredStory, ...sideStories] = stories;
+function StorySection({ items }) {
+  const visibleStories = items.length ? items : stories;
+  const [featuredStory, ...sideStories] = visibleStories;
 
   return (
     <section className="section stories-section" id="stories">
@@ -482,8 +467,8 @@ function StorySection() {
         <a className="story-feature" href="#stories">
           <img src={featuredStory.image} alt={featuredStory.title} loading="lazy" />
           <span className="story-tag">{featuredStory.tag}</span>
-          <h3>Giữ hồn đất trong từng dáng gốm</h3>
-          <p>Từ nắm đất ven sông đến chiếc bình trên kệ, hành trình ấy bắt đầu bằng sự kiên nhẫn và tình yêu với nghề.</p>
+          <h3>{featuredStory.title}</h3>
+          <p>{featuredStory.description || "Câu chuyện văn hóa được nghệ nhân gửi và công bố."}</p>
           <span className="read-more">Đọc câu chuyện ↗</span>
         </a>
         <div className="story-side-list">
@@ -556,16 +541,121 @@ function Footer() {
 }
 
 export default function HomePage() {
+  const [liveArtisans, setLiveArtisans] = useState([]);
+  const [liveCrafts, setLiveCrafts] = useState([]);
+  const [liveProducts, setLiveProducts] = useState([]);
+  const [liveStories, setLiveStories] = useState([]);
+  const [liveActivities, setLiveActivities] = useState([]);
+
+  useEffect(() => {
+    let ignore = false;
+
+    Promise.allSettled([
+      touristContentService.getArtisans(),
+      touristContentService.getTraditionalCrafts(),
+      productService.getAll(),
+      touristContentService.getStories(),
+      artisanExperienceService.listPublic(),
+    ]).then((results) => {
+      if (ignore) return;
+
+      const [artisansResult, craftsResult, productsResult, storiesResult, activitiesResult] = results;
+
+      if (artisansResult.status === "fulfilled") {
+        setLiveArtisans(artisansResult.value.map((artisan) => {
+          const mediaImage = (artisan.media || [])
+            .find((entry) => entry.type === "hinh_anh");
+          return {
+            id: `artisan-${artisan.id}`,
+            name: artisan.name,
+            craft: artisan.craft || "Nghề truyền thống",
+            place: artisan.place || "Đang cập nhật địa điểm",
+            rating: artisan.rating ? Number(artisan.rating).toFixed(1) : "",
+            reviews: Number(artisan.reviews || 0),
+            image: publicMediaUrl(artisan.image)
+              || publicMediaUrl(mediaImage?.url)
+              || logoImg,
+          };
+        }));
+      }
+
+      if (craftsResult.status === "fulfilled") {
+        setLiveCrafts(craftsResult.value.map((craft) => ({
+          title: craft.name,
+          category: craft.villages || "Nghề truyền thống",
+          location: craft.description || craft.origin || "Nghề truyền thống Việt Nam",
+          image: publicMediaUrl(craft.image) || logoImg,
+        })));
+      }
+
+      if (productsResult.status === "fulfilled") {
+        setLiveProducts(productsResult.value.map((product) => {
+          const image = (product.media || [])
+            .filter((entry) => entry.type === "hinh_anh")
+            .map((entry) => publicMediaUrl(entry.url))
+            .find(Boolean);
+          const price = Number(product.price);
+          return {
+            id: `product-${product.id}`,
+            title: product.title,
+            category: product.category || product.craft || "Sản phẩm thủ công",
+            image: image || publicMediaUrl(product.artisan_image) || logoImg,
+            price: Number.isFinite(price) && price > 0
+              ? `${price.toLocaleString("vi-VN")}đ`
+              : "Liên hệ",
+          };
+        }));
+      }
+
+      if (storiesResult.status === "fulfilled") {
+        setLiveStories(storiesResult.value.map((story) => {
+          const image = (story.media || [])
+            .filter((entry) => entry.type === "hinh_anh")
+            .map((entry) => publicMediaUrl(entry.url))
+            .find(Boolean);
+          return {
+            id: `story-${story.id}`,
+            tag: storyCategoryLabels[story.category] || story.category || "Câu chuyện văn hóa",
+            title: story.title,
+            image: image || publicMediaUrl(story.artisan_image) || logoImg,
+            description: story.description || story.content || "",
+          };
+        }));
+      }
+
+      if (activitiesResult.status === "fulfilled") {
+        setLiveActivities(activitiesResult.value.map((activity) => {
+          const image = (activity.media || [])
+            .filter((entry) => entry.type === "hinh_anh")
+            .map((entry) => publicMediaUrl(entry.url))
+            .find(Boolean);
+          return {
+            id: `activity-${activity.id}`,
+            title: activity.title,
+            place: activity.place || "Địa điểm đang cập nhật",
+            price: activity.price ? `${Number(activity.price).toLocaleString("vi-VN")}đ` : "Liên hệ",
+            image: publicMediaUrl(activity.image) || image || logoImg,
+            description: activity.description || "",
+          };
+        }));
+      }
+    });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   return (
     <div className="public-homepage">
       <Header />
       <main>
         <Hero />
-        <ArtisanSection />
-        <CraftSection />
-        <ProductSection />
-        <StorySection />
-        <ActivitySection />
+        <ArtisanSection items={liveArtisans} />
+        <CraftSection items={liveCrafts} />
+        <ProductSection items={liveProducts} />
+        <StorySection items={liveStories} />
+        <ActivitySection items={liveActivities} />
       </main>
       <Footer />
     </div>

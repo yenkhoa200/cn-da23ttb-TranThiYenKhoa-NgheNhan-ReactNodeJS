@@ -2011,20 +2011,22 @@ body {
 }
 
 .public-homepage .site-header > .brand {
-  gap: 5px;
+  gap: 10px;
 }
 
 .public-homepage .site-header > .brand .brand-logo {
-  width: 56px;
-  height: 45px;
+  width: 68px;
+  height: 68px;
+  flex: 0 0 68px;
+  object-fit: contain;
 }
 
 .public-homepage .site-header > .brand strong {
-  color: #ad4527;
+  color: #a64f32;
   font-family: "Lora", Georgia, serif;
-  font-size: 24px;
-  font-style: italic;
-  font-weight: 700;
+  font-size: 28px;
+  font-style: normal;
+  font-weight: 600;
 }
 
 .public-homepage .site-header {
@@ -2080,6 +2082,130 @@ body {
 
 .public-homepage .search-tabs span {
   font-size: 14px;
+}
+
+.public-homepage .search-tabs button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #77655b;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.public-homepage .search-tabs button:hover,
+.public-homepage .search-tabs button.selected {
+  background: #315d4c;
+  color: #fff;
+}
+
+.public-homepage .search-panel {
+  padding: 12px 14px 14px;
+  border: 1px solid #ece8de;
+  border-radius: 24px;
+  background: #fffefa;
+  box-shadow: 0 3px 11px rgba(45, 54, 39, 0.07);
+}
+
+.public-homepage .search-tabs {
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  padding: 0 0 9px;
+  border-bottom: 1px solid #f0e5de;
+  scrollbar-width: none;
+}
+
+.public-homepage .search-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.public-homepage .search-tabs > span {
+  flex: 0 0 auto;
+}
+
+.public-homepage .search-tabs button {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+
+.public-homepage .search-fields {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0 0;
+}
+
+.public-homepage .public-search-input {
+  display: flex;
+  min-width: 0;
+  height: 43px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid #ece8de;
+  border-radius: 22px;
+  background: #fff;
+  color: #294d3a;
+  box-sizing: border-box;
+}
+
+.public-homepage .public-search-input:focus-within {
+  border-color: #9dc8ac;
+  box-shadow: 0 0 0 3px rgba(63, 145, 98, 0.08);
+}
+
+.public-homepage .public-search-input input {
+  height: 41px;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: #304337;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.public-homepage .public-search-input input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.public-homepage .search-button {
+  height: 43px;
+  min-width: 112px;
+  border: 0;
+  border-radius: 22px;
+  background: #24764f;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.public-homepage .search-button:hover {
+  background: #185b3a;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .public-homepage .search-panel {
+    border-radius: 16px;
+  }
+
+  .public-homepage .search-tabs button {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .public-homepage .search-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .public-homepage .search-button {
+    width: 100%;
+  }
 }
 
 .public-homepage .search-fields input {
@@ -2148,12 +2274,13 @@ body {
 
 @media (max-width: 760px) {
   .public-homepage .site-header > .brand .brand-logo {
-    width: 42px;
-    height: 37px;
+    width: 50px;
+    height: 50px;
+    flex-basis: 50px;
   }
 
   .public-homepage .site-header > .brand strong {
-    font-size: 19px;
+    font-size: 22px;
   }
 
   .public-homepage .main-nav a {
@@ -2213,6 +2340,274 @@ body {
 
 @media (min-width: 761px) and (max-width: 900px) {
   .public-homepage .site-header > .brand strong {
-    font-size: 20px;
+    font-size: 24px;
+  }
+}
+
+/* Banner trang chủ - phong cách di sản Việt */
+.public-homepage .hero-slider {
+  height: 540px;
+  min-height: 540px;
+  overflow: hidden;
+  background: #293b32;
+}
+
+.public-homepage .hero-slide img {
+  object-position: center 48%;
+  transform: scale(1.01);
+  transition: transform 7s ease;
+}
+
+.public-homepage .hero-slide.active img {
+  transform: scale(1.055);
+}
+
+.public-homepage .hero-slide-overlay {
+  justify-content: center;
+  max-width: none;
+  padding: 55px 6.5% 145px;
+  background:
+    linear-gradient(90deg, rgba(28, 38, 31, 0.94) 0%, rgba(41, 59, 50, 0.82) 28%, rgba(54, 46, 35, 0.42) 56%, rgba(32, 28, 22, 0.08) 100%);
+}
+
+.public-homepage .hero-slide-overlay::after {
+  position: absolute;
+  right: 5.5%;
+  bottom: 42px;
+  width: 170px;
+  height: 1px;
+  background: rgba(229, 197, 141, 0.6);
+  content: "";
+}
+
+.public-homepage .hero-slide-overlay > .hero-slide-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 18px;
+  color: #e5c58d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  animation: heritage-banner-in 0.65s ease both;
+}
+
+.public-homepage .hero-slide-overlay > .hero-slide-eyebrow::before {
+  width: 34px;
+  height: 1px;
+  margin-right: 12px;
+  background: #e5c58d;
+  content: "";
+}
+
+.public-homepage .hero-slide-overlay h2 {
+  max-width: 620px;
+  margin: 0 0 18px;
+  font-family: "Cormorant Garamond", "Lora", Georgia, serif;
+  font-size: clamp(48px, 5.2vw, 70px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -1.5px;
+  animation: heritage-banner-in 0.75s 0.08s ease both;
+}
+
+.public-homepage .hero-slide-overlay h2 > span,
+.public-homepage .hero-slide-overlay h2 > em {
+  display: block;
+}
+
+.public-homepage .hero-slide-overlay h2 > span {
+  color: #fffaf2;
+}
+
+.public-homepage .hero-slide-overlay h2 > em {
+  margin-top: 6px;
+  color: #e5c58d;
+  font-family: "Cormorant Garamond", "Lora", Georgia, serif;
+  font-weight: 600;
+  line-height: 1.05;
+}
+
+.public-homepage .hero-slide-overlay p {
+  max-width: 560px;
+  margin: 0;
+  color: #fffaf2;
+  font-family: "Be Vietnam Pro", "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  text-shadow: 0 1px 8px rgba(20, 25, 20, 0.28);
+  animation: heritage-banner-in 0.75s 0.16s ease both;
+}
+
+.public-homepage .hero-cta {
+  bottom: 72px;
+  left: 6.5%;
+  min-height: 58px;
+  gap: 14px;
+  padding: 12px 30px;
+  border: 1px solid #b45b38;
+  border-radius: 3px;
+  background: #b45b38;
+  box-shadow: 0 10px 24px rgba(28, 25, 20, 0.28);
+  color: #fffaf2;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+.public-homepage .hero-cta span {
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: transparent;
+  color: #fffaf2;
+  font-size: 20px;
+  transition: transform 0.25s ease;
+}
+
+.public-homepage .hero-cta:hover {
+  border-color: #93472f;
+  background: #93472f;
+  color: #fffaf2;
+  transform: translateY(-2px);
+}
+
+.public-homepage .hero-cta:hover span {
+  transform: translateX(3px);
+}
+
+.public-homepage .slider-arrow {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(255, 250, 242, 0.5);
+  background: rgba(41, 59, 50, 0.5);
+  backdrop-filter: blur(6px);
+}
+
+.public-homepage .slider-prev {
+  left: 24px;
+}
+
+.public-homepage .slider-next {
+  right: 24px;
+}
+
+.public-homepage .slider-dots {
+  display: flex;
+  right: 5.5%;
+  bottom: 49px;
+  left: auto;
+  align-items: center;
+  transform: none;
+}
+
+.public-homepage .slider-dot {
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(255, 250, 242, 0.75);
+  background: rgba(255, 250, 242, 0.35);
+}
+
+.public-homepage .slider-dot.active {
+  width: 30px;
+  background: #e5c58d;
+  border-color: #e5c58d;
+}
+
+@keyframes heritage-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1050px) {
+  .public-homepage .hero-slider {
+    height: 500px;
+    min-height: 500px;
+  }
+
+  .public-homepage .hero-slide-overlay h2 {
+    font-size: clamp(44px, 7vw, 58px);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1050px) {
+  .public-homepage .site-header > .brand {
+    gap: 8px;
+  }
+
+  .public-homepage .site-header > .brand .brand-logo {
+    width: 58px;
+    height: 58px;
+    flex-basis: 58px;
+  }
+}
+
+@media (max-width: 760px) {
+  .public-homepage .hero-slider {
+    height: 430px;
+    min-height: 430px;
+  }
+
+  .public-homepage .hero-slide img {
+    object-position: 58% center;
+  }
+
+  .public-homepage .hero-slide-overlay {
+    justify-content: flex-start;
+    padding: 72px 24px 118px;
+    background:
+      linear-gradient(90deg, rgba(28, 38, 31, 0.94) 0%, rgba(41, 59, 50, 0.76) 68%, rgba(32, 28, 22, 0.18) 100%);
+  }
+
+  .public-homepage .hero-slide-overlay::after {
+    display: none;
+  }
+
+  .public-homepage .hero-slide-overlay > .hero-slide-eyebrow {
+    margin-bottom: 14px;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+  }
+
+  .public-homepage .hero-slide-overlay > .hero-slide-eyebrow::before {
+    width: 22px;
+  }
+
+  .public-homepage .hero-slide-overlay h2 {
+    max-width: 520px;
+    margin-bottom: 14px;
+    font-size: clamp(36px, 10vw, 46px);
+    line-height: 1.02;
+  }
+
+  .public-homepage .hero-slide-overlay p {
+    max-width: 430px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .public-homepage .hero-cta {
+    bottom: 72px;
+    left: 24px;
+    min-height: 56px;
+    padding: 10px 28px;
+    font-size: 14px;
+  }
+
+  .public-homepage .slider-dots {
+    right: 24px;
+    bottom: 48px;
+  }
+
+  .public-homepage .slider-arrow {
+    display: none;
   }
 }

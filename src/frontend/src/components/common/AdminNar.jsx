@@ -16,10 +16,11 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import logo from "../../assets/icons/logo_v1.png";
 import { ROUTES } from "../../routes/path.js";
+import notificationService from "../../services/notificationService.js";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const adminNavigation = [
@@ -68,6 +69,50 @@ export function AdminSidebar({ onClose, reportsCount }) {
 
 export function AdminHeader({ currentTitle, search, onSearchChange, onSearchSubmit, onMenuOpen }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationError, setNotificationError] = useState("");
+
+  // Cập nhật thông báo định kỳ để đăng ký mới xuất hiện mà không cần tải lại trang.
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const items = await notificationService.getAdminNotifications();
+        if (active) {
+          setNotifications(items);
+          setNotificationError("");
+        }
+      } catch (error) {
+        if (active) setNotificationError(error.message);
+      }
+    };
+
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  const unreadCount = notifications.filter((notification) => !notification.isRead).length;
+
+  const toggleNotifications = async () => {
+    const isOpening = !notificationOpen;
+    setNotificationOpen(isOpening);
+    if (!isOpening) return;
+
+    setNotificationError("");
+    try {
+      const currentNotifications = await notificationService.getAdminNotifications();
+      setNotifications(currentNotifications);
+      await notificationService.markAllAdminRead();
+      setNotifications(currentNotifications.map((notification) => ({ ...notification, isRead: true })));
+    } catch (error) {
+      setNotificationError(error.message);
+    }
+  };
 
   const handleLogout = () => {
     window.localStorage.removeItem("auth-token");
@@ -101,10 +146,41 @@ export function AdminHeader({ currentTitle, search, onSearchChange, onSearchSubm
       </form>
 
       <div className="admin-header-actions">
-        <button className="admin-notification" type="button" aria-label="Thông báo">
-          <Bell size={18} />
-          <i />
-        </button>
+        <div className="admin-notification-wrap">
+          <button
+            className="admin-notification"
+            type="button"
+            aria-label={`Thông báo${unreadCount ? `, ${unreadCount} chưa đọc` : ""}`}
+            aria-expanded={notificationOpen}
+            onClick={toggleNotifications}
+          >
+            <Bell size={18} />
+            {unreadCount > 0 && <span className="admin-notification-count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+          </button>
+          {notificationOpen && (
+            <section className="admin-notification-panel" aria-label="Danh sách thông báo">
+              <div className="admin-notification-heading">
+                <strong>Thông báo</strong>
+                <span>{unreadCount} chưa đọc</span>
+              </div>
+              {notificationError && <p className="admin-notification-error" role="alert">{notificationError}</p>}
+              <div className="admin-notification-list">
+                {notifications.length ? notifications.map((notification) => (
+                  <Link
+                    className={`admin-notification-item${notification.isRead ? "" : " unread"}`}
+                    key={notification.id}
+                    to={notification.href || "/admin"}
+                    onClick={() => setNotificationOpen(false)}
+                  >
+                    <strong>{notification.title}</strong>
+                    <span>{notification.message}</span>
+                    <small>{new Date(notification.createdAt).toLocaleString("vi-VN")}</small>
+                  </Link>
+                )) : !notificationError && <p className="admin-notification-empty">Chưa có thông báo mới.</p>}
+              </div>
+            </section>
+          )}
+        </div>
 
         <span className="admin-header-divider" />
 

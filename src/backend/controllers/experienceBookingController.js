@@ -20,7 +20,9 @@ const bookingFields = `
   artisan.ma_tk AS artisan_id,
   artisan.ho_ten AS artisan_name,
   artisan.email AS artisan_email,
-  artisan.anh_dai_dien AS artisan_avatar,
+  (SELECT avatar.duong_dan_tep
+   FROM da_phuong_tien avatar
+   WHERE avatar.ma_pt = artisan.ma_pt_anh_dai_dien) AS artisan_avatar,
   visitor.ho_ten AS tourist_name,
   COALESCE(dl.ten_lien_he, visitor.ho_ten) AS contact_name,
   COALESCE(dl.email_lien_he, visitor.email) AS contact_email,

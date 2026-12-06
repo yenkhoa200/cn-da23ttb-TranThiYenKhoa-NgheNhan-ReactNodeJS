@@ -17,21 +17,40 @@ import { Link } from "react-router-dom";
 
 const cultureCategories = [
   "Tất cả câu chuyện",
-  "Lịch sử hình thành làng nghề",
-  "Nghề truyền thống",
-  "Phong tục và tập quán",
-  "Lễ hội truyền thống",
-  "Tri thức dân gian",
+  "Câu chuyện và nghề truyền thống",
   "Giá trị văn hóa",
-  "Di sản văn hóa",
+  "Hành trình nghệ nhân",
+  "Quy trình và kỹ thuật làm nghề",
+  "Phong tục và Lễ hội",
+  "Khác",
 ];
 
+const storyCategoryLabels = {
+  cau_chuyen_nghe: "Câu chuyện và nghề truyền thống",
+  gia_tri_van_hoa: "Giá trị văn hóa",
+  hanh_trinh_nghe_nhan: "Hành trình nghệ nhân",
+  quy_trinh_ky_thuat: "Quy trình và kỹ thuật làm nghề",
+  phong_tuc_le_hoi: "Phong tục và Lễ hội",
+  khac: "Khác",
+  cau_chuyen: "Câu chuyện và nghề truyền thống",
+  kien_thuc: "Giá trị văn hóa",
+  lich_su_nghe: "Hành trình nghệ nhân",
+  ky_thuat: "Quy trình và kỹ thuật làm nghề",
+  ky_thuat_truyen_doi: "Quy trình và kỹ thuật làm nghề",
+  ky_uc_tho_gom: "Câu chuyện và nghề truyền thống",
+  phong_tuc: "Phong tục và Lễ hội",
+  "Câu chuyện làng nghề": "Câu chuyện và nghề truyền thống",
+  "Lịch sử hình thành làng nghề": "Câu chuyện và nghề truyền thống",
+  "Tri thức văn hóa": "Giá trị văn hóa",
+  "Tri thức dân gian": "Giá trị văn hóa",
+  "Di sản văn hóa": "Giá trị văn hóa",
+  "Nghề truyền thống": "Quy trình và kỹ thuật làm nghề",
+  "Phong tục và tập quán": "Phong tục và Lễ hội",
+  "Lễ hội truyền thống": "Phong tục và Lễ hội",
+};
+
 const storyCategory = (story) => {
-  if (story.category === "Câu chuyện làng nghề") return "Lịch sử hình thành làng nghề";
-  if (story.category === "Tri thức văn hóa") return "Nghề truyền thống";
-  if (story.category === "Giá trị văn hóa") return "Giá trị văn hóa";
-  if (story.category === "Di sản văn hóa") return "Di sản văn hóa";
-  return story.category;
+  return storyCategoryLabels[story.category] || story.category;
 };
 
 const storyRoute = (story) => `/tourist/story/${story.id}`;

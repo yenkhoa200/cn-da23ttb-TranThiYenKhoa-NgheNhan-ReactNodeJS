@@ -2,11 +2,27 @@ const pool = require("../config/database");
 const cloudinary = require("../config/cloudinary");
 
 const categoryMap = {
-  lich_su_nghe: "khac",
-  ky_thuat_truyen_doi: "ky_thuat",
-  ky_uc_tho_gom: "cau_chuyen",
-  phong_tuc: "phong_tuc",
+  cau_chuyen_nghe: "cau_chuyen_nghe",
+  gia_tri_van_hoa: "gia_tri_van_hoa",
+  hanh_trinh_nghe_nhan: "hanh_trinh_nghe_nhan",
+  quy_trinh_ky_thuat: "quy_trinh_ky_thuat",
+  phong_tuc_le_hoi: "phong_tuc_le_hoi",
+  khac: "khac",
+  cau_chuyen: "cau_chuyen_nghe",
+  kien_thuc: "gia_tri_van_hoa",
+  lich_su_nghe: "hanh_trinh_nghe_nhan",
+  ky_thuat: "quy_trinh_ky_thuat",
+  ky_thuat_truyen_doi: "quy_trinh_ky_thuat",
+  ky_uc_tho_gom: "cau_chuyen_nghe",
+  phong_tuc: "phong_tuc_le_hoi",
 };
+
+function normalizeCategory(value) {
+  return typeof value === "string"
+    && Object.prototype.hasOwnProperty.call(categoryMap, value)
+    ? categoryMap[value]
+    : null;
+}
 
 function validId(value) {
   return /^[1-9]\d*$/.test(String(value));
@@ -142,10 +158,11 @@ const artisanStoryController = {
     const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
     const content = typeof req.body.content === "string" ? req.body.content.trim() : "";
     const summary = typeof req.body.summary === "string" ? req.body.summary.trim() : "";
-    const category = categoryMap[req.body.category] || "cau_chuyen";
+    const category = normalizeCategory(req.body.category);
     const status = req.body.status === "da_dang" || req.body.status === "nhap" ? req.body.status : null;
     if (!title || title.length > 250) return res.status(400).json({ success: false, message: "Tiêu đề bài viết không được để trống hoặc quá 250 ký tự." });
     if (!content) return res.status(400).json({ success: false, message: "Nội dung bài viết không được để trống." });
+    if (!category) return res.status(400).json({ success: false, message: "Thể loại câu chuyện không hợp lệ." });
     if (!status) return res.status(400).json({ success: false, message: "Trạng thái bài viết không hợp lệ." });
 
     try {
@@ -172,10 +189,11 @@ const artisanStoryController = {
     const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
     const content = typeof req.body.content === "string" ? req.body.content.trim() : "";
     const summary = typeof req.body.summary === "string" ? req.body.summary.trim() : "";
-    const category = categoryMap[req.body.category] || "cau_chuyen";
+    const category = normalizeCategory(req.body.category);
     const status = req.body.status === "da_dang" || req.body.status === "nhap" ? req.body.status : null;
     if (!title || title.length > 250) return res.status(400).json({ success: false, message: "Tiêu đề bài viết không được để trống hoặc quá 250 ký tự." });
     if (!content) return res.status(400).json({ success: false, message: "Nội dung bài viết không được để trống." });
+    if (!category) return res.status(400).json({ success: false, message: "Thể loại câu chuyện không hợp lệ." });
     if (!status) return res.status(400).json({ success: false, message: "Trạng thái bài viết không hợp lệ." });
 
     try {

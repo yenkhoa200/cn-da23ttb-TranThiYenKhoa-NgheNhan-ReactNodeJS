@@ -94,7 +94,11 @@ app.use("/api/bookings", require("./routes/bookingRoutes"));
 app.use("/api/products", require("./routes/productRoutes"));
 app.use("/api/artisan/stories", require("./routes/artisanStoryRoutes"));
 app.use("/api/tourist", require("./routes/touristContentRoutes"));
+app.use("/api/admin/accounts", require("./routes/adminAccountRoutes"));
 app.use("/api/admin/profile", require("./routes/adminArtisanProfileRoutes"));
+app.use("/api/admin/content", require("./routes/adminContentRoutes"));
+app.use("/api/admin/notifications", require("./routes/adminNotificationRoutes"));
+app.use("/api/artisan/notifications", require("./routes/artisanNotificationRoutes"));
 
 // Xử lý lỗi
 app.use("/api", (req, res) => {

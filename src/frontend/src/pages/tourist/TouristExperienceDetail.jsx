@@ -10,14 +10,53 @@ import {
   Image,
   Info,
   MapPin,
+  PackageCheck,
   Play,
   ShieldCheck,
   Star,
+  TriangleAlert,
   UserRound,
   Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "../../routes/path.js";
+
+function parseActivityRequirements(requirements = "") {
+  const result = { requirements: "", preparation: "", notes: "" };
+  const text = String(requirements || "").trim();
+  if (!text) return result;
+
+  const sections = [
+    ["requirements", /^Yêu cầu tham gia\s*:/i],
+    ["preparation", /^Vật liệu cần chuẩn bị\s*:/i],
+    ["notes", /^Lưu ý\s*:/i],
+  ];
+  let activeSection = null;
+  let foundSection = false;
+
+  text.split("\n").forEach((line) => {
+    const trimmedLine = line.trim();
+    if (!trimmedLine) return;
+
+    const section = sections.find(([, pattern]) => pattern.test(trimmedLine));
+    if (section) {
+      foundSection = true;
+      activeSection = section[0];
+      const value = trimmedLine.replace(section[1], "").trim();
+      if (value) result[activeSection] = value;
+      return;
+    }
+
+    if (activeSection) {
+      result[activeSection] = result[activeSection]
+        ? `${result[activeSection]}\n${trimmedLine}`
+        : trimmedLine;
+    }
+  });
+
+  if (!foundSection) result.requirements = text;
+  return result;
+}
 
 export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBooking }) {
   const [activePhoto, setActivePhoto] = useState(0);
@@ -58,6 +97,7 @@ export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBo
   const gallery = item.gallery?.length ? item.gallery : [item.image, ...mediaItems.map((media) => media.image)].slice(0, 4);
   const rating = Number(item.rating) || 4.8;
   const maxParticipants = item.maxParticipants || 20;
+  const activityRequirements = parseActivityRequirements(item.requirements || item.minimumAge);
   const highlights = [
     `Trực tiếp trải nghiệm ${item.category?.toLocaleLowerCase("vi") || "nghề truyền thống"}`,
     "Gặp gỡ nghệ nhân làng nghề",
@@ -146,7 +186,9 @@ export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBo
             <div><Clock3 size={18} /><span><strong>Thời lượng</strong><small>{item.duration || "2 giờ"}</small></span></div>
             <div><Users size={18} /><span><strong>Số người tối đa</strong><small>{maxParticipants} người</small></span></div>
             <div><CalendarCheck size={18} /><span><strong>Thời gian tổ chức</strong><small>{item.schedule || "Thứ 7, Chủ nhật hằng tuần"}</small></span></div>
-            <div><ShieldCheck size={18} /><span><strong>Yêu cầu tham gia</strong><small>{item.minimumAge || "Phù hợp mọi lứa tuổi"}</small></span></div>
+            <div><ShieldCheck size={18} /><span><strong>Yêu cầu tham gia</strong><small>{activityRequirements.requirements || "Phù hợp mọi lứa tuổi"}</small></span></div>
+            <div><PackageCheck size={18} /><span><strong>Vật liệu cần chuẩn bị</strong><small>{activityRequirements.preparation || "Xưởng cung cấp dụng cụ và vật liệu"}</small></span></div>
+            <div><TriangleAlert size={18} /><span><strong>Lưu ý cho du khách</strong><small>{activityRequirements.notes || "Tuân thủ hướng dẫn của nghệ nhân"}</small></span></div>
           </div>
 
           <div className="tourist-activity-highlights">

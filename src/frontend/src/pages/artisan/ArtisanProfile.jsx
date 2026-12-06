@@ -24,6 +24,26 @@ const emptyProfile = {
   hoat_dong: [],
 };
 
+function getBirthDateForRequest(value) {
+  return value ? String(value).slice(0, 10) : "";
+}
+
+function normalizeCraftNames(value) {
+  const names = String(value || "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+  return [...new Set(names)].join(", ");
+}
+
+function mergeProfile(savedProfile) {
+  return {
+    ...emptyProfile,
+    ...savedProfile,
+    nghe_truyen_thong: normalizeCraftNames(savedProfile.nghe_truyen_thong),
+  };
+}
+
 function updateCachedAuthUser(updates) {
   try {
     const user = JSON.parse(window.localStorage.getItem("auth-user") || "null");
@@ -62,7 +82,7 @@ export default function ArtisanProfile() {
     ])
       .then(([savedProfile, savedImages, savedProofs]) => {
         if (!active) return;
-        setProfile({ ...emptyProfile, ...savedProfile });
+        setProfile(mergeProfile(savedProfile));
         setImages(savedImages);
         setProofs(savedProofs);
         updateCachedAuthUser({
@@ -97,7 +117,7 @@ export default function ArtisanProfile() {
         name: profile.ho_ten,
         phone: profile.sdt,
         gender: profile.gioi_tinh,
-        birthDate: profile.ngay_sinh,
+        birthDate: getBirthDateForRequest(profile.ngay_sinh),
         address: profile.dia_chi,
         introduction: profile.gioi_thieu,
         yearsOfExperience: profile.so_nam_kn,
@@ -107,7 +127,7 @@ export default function ArtisanProfile() {
         craftName: profile.nghe_truyen_thong,
         experienceDescription: profile.hoat_dong_trai_nghiem_mo_ta,
       });
-      setProfile({ ...emptyProfile, ...savedProfile });
+      setProfile(mergeProfile(savedProfile));
       updateCachedAuthUser({
         name: savedProfile.ho_ten,
         email: savedProfile.email,
@@ -128,7 +148,7 @@ export default function ArtisanProfile() {
         name: profile.ho_ten,
         phone: profile.sdt,
         gender: profile.gioi_tinh,
-        birthDate: profile.ngay_sinh,
+        birthDate: getBirthDateForRequest(profile.ngay_sinh),
         address: profile.dia_chi,
         introduction: profile.gioi_thieu,
         yearsOfExperience: profile.so_nam_kn,
@@ -138,9 +158,9 @@ export default function ArtisanProfile() {
         craftName: profile.nghe_truyen_thong,
         experienceDescription: profile.hoat_dong_trai_nghiem_mo_ta,
       });
-      setProfile({ ...emptyProfile, ...savedProfile });
+      setProfile(mergeProfile(savedProfile));
       const result = await artisanProfileService.submitProfile();
-      setProfile({ ...emptyProfile, ...savedProfile, trang_thai_xac_minh: result.status });
+      setProfile({ ...mergeProfile(savedProfile), trang_thai_xac_minh: result.status });
       notify("Đã gửi hồ sơ cho Admin xét duyệt.");
     } catch (error) {
       notify(error.message, "error");
@@ -313,7 +333,7 @@ export default function ArtisanProfile() {
                   id="artisan-birth-date"
                   name="ngay_sinh"
                   type="date"
-                  value={profile.ngay_sinh ? String(profile.ngay_sinh).slice(0, 10) : ""}
+                  value={getBirthDateForRequest(profile.ngay_sinh)}
                   max={new Date().toISOString().slice(0, 10)}
                   onChange={updateField}
                 />
@@ -389,14 +409,26 @@ export default function ArtisanProfile() {
               />
             </div>
             <div className="form-group full-width">
+              <label htmlFor="artisan-craft-village-description">Mô tả làng nghề</label>
+              <textarea
+                id="artisan-craft-village-description"
+                name="lang_nghe_mo_ta"
+                rows={4}
+                value={profile.lang_nghe_mo_ta || ""}
+                onChange={updateField}
+                maxLength={1000}
+                placeholder="Giới thiệu lịch sử, đặc điểm hoặc giá trị của làng nghề"
+              />
+            </div>
+            <div className="form-group full-width">
               <label htmlFor="artisan-traditional-craft">Nghề truyền thống</label>
               <input
                 id="artisan-traditional-craft"
                 name="nghe_truyen_thong"
                 value={profile.nghe_truyen_thong || ""}
                 onChange={updateField}
-                maxLength={150}
-                placeholder="Nhập nghề truyền thống của bạn"
+                maxLength={1000}
+                placeholder="Nhập nghề truyền thống; phân cách nhiều nghề bằng dấu phẩy"
               />
             </div>
             <div className="form-group full-width">

@@ -33,6 +33,14 @@ const productService = {
   getById: (id) => request(`/${id}`),
   getMine: () => request("/mine"),
   getAdminAll: () => request("/admin"),
+  updateAdminVisibility: (id, status) => request(`/admin/${id}/status`, {
+    method: "PATCH",
+    body: { status },
+  }),
+  warnArtisan: (id, reason) => request(`/admin/${id}/warning`, {
+    method: "POST",
+    body: { reason },
+  }),
   getMedia: (id) => request(`/${id}/media`),
   create: (data) => request("", { method: "POST", body: data }),
   update: (id, data) => request(`/${id}`, { method: "PUT", body: data }),

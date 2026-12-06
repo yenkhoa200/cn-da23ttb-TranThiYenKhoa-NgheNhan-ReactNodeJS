@@ -239,7 +239,9 @@ export default function ArtisanCrafts() {
                   <div className="artisan-craft-actions">
                     <span className={`artisan-craft-status${craft.selected ? " is-selected" : ""}`}>
                       <CircleCheck size={14} />
-                      {craft.selected ? "Đang theo đuổi" : (isActiveCraft(craft.status) ? "Đang hoạt động" : "Tạm ngưng")}
+                      {craft.selected
+                        ? (isActiveCraft(craft.status) ? "Đang theo đuổi" : "Đang ẩn toàn hệ thống")
+                        : (isActiveCraft(craft.status) ? "Đang hoạt động" : "Tạm ngưng")}
                     </span>
                     <button
                       type="button"

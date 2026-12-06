@@ -116,7 +116,9 @@ function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, sear
         ["Tất cả", data.allItems],
         ["Nghệ nhân", data.artisans],
         ["Làng nghề", data.crafts],
+        ["Nghề truyền thống", data.traditionalCrafts],
         ["Câu chuyện", data.stories],
+        ["Sản phẩm", data.products],
         ["Hoạt động", data.activities],
       ]
     : [[labels[view], datasets[view] || []]];
@@ -126,7 +128,7 @@ function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, sear
       ? resultSets.find(([label]) => label === searchType)?.[1] || data.allItems
       : datasets[view] || [];
   const visibleItems = selectedItems.filter((item) =>
-    `${item.name || item.title} ${item.craft || ""} ${item.category || ""} ${item.place || ""}`
+    `${item.name || item.title} ${item.craft || ""} ${item.category || ""} ${item.place || ""} ${item.origin || ""} ${item.description || ""} ${item.villages || ""}`
       .toLocaleLowerCase("vi")
       .includes(query.trim().toLocaleLowerCase("vi")),
   );

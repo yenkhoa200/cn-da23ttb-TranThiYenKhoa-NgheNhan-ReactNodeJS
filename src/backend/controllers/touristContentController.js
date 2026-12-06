@@ -5,7 +5,11 @@ const touristContentController = {
     try {
       const result = await pool.query(
         `SELECT tk.ma_tk AS id, tk.ho_ten AS name,
-                coalesce(tk.anh_dai_dien, (
+                coalesce((
+                  SELECT avatar.duong_dan_tep
+                  FROM da_phuong_tien avatar
+                  WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                ), (
                   SELECT pt.duong_dan_tep
                   FROM da_phuong_tien pt
                   WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
@@ -69,7 +73,11 @@ const touristContentController = {
                 nd.noi_dung_chi_tiet AS content, nd.y_nghia_van_hoa AS cultural_value,
                 nd.ngay_dang AS created_at,
                 tk.ma_tk AS artisan_id, tk.ho_ten AS artisan,
-                tk.anh_dai_dien AS artisan_image,
+                (
+                  SELECT avatar.duong_dan_tep
+                  FROM da_phuong_tien avatar
+                  WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                ) AS artisan_image,
                 coalesce((
                   SELECT json_agg(json_build_object(
                     'id', pt.ma_pt,
@@ -99,7 +107,29 @@ const touristContentController = {
         `SELECT nt.ma_nghe AS id, nt.ten_nghe AS name, nt.mo_ta AS description,
                 nt.nguon_goc AS origin, nt.quy_trinh_thuc_hien AS technique,
                 nt.gia_tri_van_hoa AS cultural_value,
-                nt.anh_dai_dien AS image,
+                coalesce(
+                  nt.anh_dai_dien,
+                  (
+                    SELECT avatar.duong_dan_tep
+                    FROM nghe_nhan_nghe nnn
+                    JOIN tai_khoan tk ON tk.ma_tk = nnn.ma_nn
+                    JOIN da_phuong_tien avatar ON avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                    WHERE nnn.ma_nghe = nt.ma_nghe
+                      AND tk.vai_tro = 'nghe_nhan'
+                      AND tk.trang_thai_tk = 'hoat_dong'
+                    ORDER BY tk.ngay_tao DESC, tk.ma_tk DESC
+                    LIMIT 1
+                  ),
+                  (
+                    SELECT pt.duong_dan_tep
+                    FROM nghe_nhan_nghe nnn
+                    JOIN da_phuong_tien pt ON pt.ma_nn = nnn.ma_nn
+                    WHERE nnn.ma_nghe = nt.ma_nghe
+                      AND pt.loai_tu_lieu = 'hinh_anh'
+                    ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
+                    LIMIT 1
+                  )
+                ) AS image,
                 coalesce((
                   SELECT string_agg(DISTINCT ln.ten_ln, ', ' ORDER BY ln.ten_ln)
                   FROM lang_nghe_nghe lnn

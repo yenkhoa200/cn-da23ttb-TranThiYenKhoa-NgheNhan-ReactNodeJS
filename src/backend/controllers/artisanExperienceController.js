@@ -132,12 +132,26 @@ const artisanExperienceController = {
                 hd.thoi_luong_phut AS duration, hd.sl_tham_gia_max AS max_participants,
                 hd.thoi_gian_to_chuc AS schedule,
                 hd.yeu_cau_tham_gia AS requirements,
-                (
-                  SELECT pt.duong_dan_tep
-                  FROM da_phuong_tien pt
-                  WHERE pt.ma_hd = hd.ma_hd AND pt.loai_tu_lieu = 'hinh_anh'
-                  ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
-                  LIMIT 1
+                coalesce(
+                  (
+                    SELECT pt.duong_dan_tep
+                    FROM da_phuong_tien pt
+                    WHERE pt.ma_hd = hd.ma_hd AND pt.loai_tu_lieu = 'hinh_anh'
+                    ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
+                    LIMIT 1
+                  ),
+                  (
+                    SELECT avatar.duong_dan_tep
+                    FROM da_phuong_tien avatar
+                    WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                  ),
+                  (
+                    SELECT pt.duong_dan_tep
+                    FROM da_phuong_tien pt
+                    WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                    ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
+                    LIMIT 1
+                  )
                 ) AS image,
                 coalesce((
                   SELECT json_agg(json_build_object(

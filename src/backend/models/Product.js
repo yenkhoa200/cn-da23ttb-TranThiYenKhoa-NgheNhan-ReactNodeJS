@@ -4,6 +4,17 @@ const Product = {
   async findAll({ publicOnly = false, artisanId = null } = {}) {
     const result = await pool.query(
       `SELECT sp.ma_sp AS id, sp.ma_nn AS artisan_id, tk.ho_ten AS artisan,
+              coalesce((
+                SELECT avatar.duong_dan_tep
+                FROM da_phuong_tien avatar
+                WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+              ), (
+                SELECT pt.duong_dan_tep
+                FROM da_phuong_tien pt
+                WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
+                LIMIT 1
+              )) AS artisan_image,
               sp.ma_nghe AS craft_id, nt.ten_nghe AS craft,
               sp.ten_sp AS title, sp.danh_muc AS category,
               sp.gia_tham_khao AS price, sp.mo_ta_sp AS description,
@@ -38,6 +49,17 @@ const Product = {
   async findById(id, { publicOnly = false, artisanId = null } = {}) {
     const result = await pool.query(
       `SELECT sp.ma_sp AS id, sp.ma_nn AS artisan_id, tk.ho_ten AS artisan,
+              coalesce((
+                SELECT avatar.duong_dan_tep
+                FROM da_phuong_tien avatar
+                WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+              ), (
+                SELECT pt.duong_dan_tep
+                FROM da_phuong_tien pt
+                WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
+                LIMIT 1
+              )) AS artisan_image,
               sp.ma_nghe AS craft_id, nt.ten_nghe AS craft,
               sp.ten_sp AS title, sp.danh_muc AS category,
               sp.gia_tham_khao AS price, sp.mo_ta_sp AS description,

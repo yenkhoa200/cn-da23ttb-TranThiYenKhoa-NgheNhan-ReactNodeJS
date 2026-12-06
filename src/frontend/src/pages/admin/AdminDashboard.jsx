@@ -29,6 +29,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { adminNavigation, AdminHeader, AdminSidebar } from "../../components/common/AdminNar.jsx";
+import adminAccountService from "../../services/adminAccountService.js";
+import adminContentService from "../../services/adminContentService.js";
 import productService from "../../services/productService.js";
 import artisanProfileService from "../../services/artisanProfileService.js";
 import "../../styles/AdminDashboard.css";
@@ -69,7 +71,7 @@ export const pageDefinitions = {
     searchPlaceholder: "Tìm tên nghề hoặc địa phương...",
     filterLabel: "Trạng thái",
     filterKey: "status",
-    filterOptions: ["Đang hoạt động", "Chờ duyệt", "Đã ẩn"],
+    filterOptions: ["Đang hoạt động", "Đã ẩn"],
     fields: ["name", "village", "location", "history", "process", "value", "image", "status"],
     columns: [
       ["code", "Mã nghề"], ["name", "Tên nghề"], ["village", "Làng nghề"],
@@ -98,8 +100,8 @@ export const pageDefinitions = {
     searchPlaceholder: "Tìm tiêu đề, nghệ nhân hoặc chủ đề...",
     filterLabel: "Trạng thái",
     filterKey: "status",
-    filterOptions: ["Đã duyệt", "Chờ duyệt", "Đã ẩn"],
-    fields: ["name", "artisan", "topic", "created", "image", "content", "value", "status"],
+    filterOptions: ["Đã duyệt", "Chờ duyệt", "Bản nháp", "Đã ẩn"],
+    fields: ["name", "artisan", "craft", "topic", "created", "image", "summary", "content", "status"],
     columns: [
       ["name", "Tiêu đề"], ["artisan", "Nghệ nhân"], ["topic", "Chủ đề"],
       ["created", "Ngày đăng"], ["status", "Trạng thái"],
@@ -112,8 +114,8 @@ export const pageDefinitions = {
     searchPlaceholder: "Tìm hoạt động, nghệ nhân hoặc địa điểm...",
     filterLabel: "Trạng thái",
     filterKey: "status",
-    filterOptions: ["Đã duyệt", "Chờ duyệt", "Đã ẩn"],
-    fields: ["name", "artisan", "location", "duration", "schedule", "capacity", "description", "requirements", "status"],
+    filterOptions: ["Đã duyệt", "Chờ duyệt", "Bản nháp", "Tạm ngưng", "Đã ẩn"],
+    fields: ["name", "artisan", "craft", "village", "location", "duration", "schedule", "capacity", "created", "description", "requirements", "image", "status"],
     columns: [
       ["name", "Tên hoạt động"], ["artisan", "Nghệ nhân"], ["location", "Địa điểm"],
       ["duration", "Thời lượng"], ["schedule", "Thời gian"], ["capacity", "Số người"], ["status", "Trạng thái"],
@@ -162,21 +164,8 @@ export const pageDefinitions = {
 };
 
 const initialData = {
-  accounts: [
-    { id: 1, name: "Nguyễn Hoàng An", email: "hoangan@gmail.com", phone: "0912 345 678", role: "Nghệ nhân", created: "12/10/2026", status: "Hoạt động" },
-    { id: 2, name: "Trần Minh Châu", email: "minhchau@gmail.com", phone: "0988 234 567", role: "Du khách", created: "11/10/2026", status: "Hoạt động" },
-    { id: 3, name: "Lê Văn Bình", email: "vanbinh@gmail.com", phone: "0905 123 456", role: "Nghệ nhân", created: "10/10/2026", status: "Hoạt động" },
-    { id: 4, name: "Phạm Thị Liên", email: "thilien@gmail.com", phone: "0934 567 890", role: "Du khách", created: "09/10/2026", status: "Bị khóa" },
-    { id: 5, name: "Đỗ Thanh Hà", email: "thanhha@gmail.com", phone: "0977 222 111", role: "Du khách", created: "08/10/2026", status: "Hoạt động" },
-    { id: 6, name: "Vũ Đức Thắng", email: "ducthang@gmail.com", phone: "0911 555 666", role: "Quản trị viên", created: "07/10/2026", status: "Hoạt động" },
-  ],
-  artisans: [
-    { id: 1, name: "Nguyễn Hoàng An", craft: "Gốm men tro", village: "Bát Tràng", location: "Gia Lâm, Hà Nội", experience: "28 năm", bio: "Sinh ra trong gia đình nhiều đời làm gốm, nghệ nhân An gắn bó với đất và lửa từ thuở nhỏ.", journey: "Gìn giữ kỹ thuật men tro truyền thống, truyền nghề cho thế hệ trẻ tại Bát Tràng.", products: "Bình gốm men tro · Bộ ấm trà đất đỏ", stories: "Giữ hồn đất trong từng dáng gốm", activities: "Một ngày làm thợ gốm", verification: "Đã xác minh", status: "Hoạt động" },
-    { id: 2, name: "Trần Thị Hương", craft: "Dệt lụa tơ tằm", village: "Vạn Phúc", location: "Hà Đông, Hà Nội", experience: "19 năm", bio: "Nghệ nhân dệt lụa tâm huyết với những hoa văn cổ của làng Vạn Phúc.", journey: "Học nghề từ mẹ, hiện hướng dẫn các bạn trẻ làm quen với khung cửi truyền thống.", products: "Khăn lụa hoa sen", stories: "Tiếng thoi đưa bên khung cửi", activities: "Dệt lụa cùng nghệ nhân", verification: "Chờ xác minh", status: "Hoạt động" },
-    { id: 3, name: "Lê Văn Bình", craft: "Mây tre đan", village: "Phú Vinh", location: "Chương Mỹ, Hà Nội", experience: "32 năm", bio: "Người thợ thủ công sáng tạo các sản phẩm mây tre gần gũi với đời sống.", journey: "Đưa kỹ thuật đan lát của Phú Vinh vào các sản phẩm sử dụng nguyên liệu bền vững.", products: "Giỏ mây đan tay", stories: "Màu xanh từ những nan tre", activities: "Đan giỏ tre truyền thống", verification: "Đã xác minh", status: "Hoạt động" },
-    { id: 4, name: "Phạm Thị Liên", craft: "Nón lá", village: "Tây Hồ", location: "Huế", experience: "15 năm", bio: "Nghệ nhân làm nón gìn giữ nét thanh tao của chiếc nón lá xứ Huế.", journey: "Nối tiếp nghề gia đình, kể chuyện văn hóa Huế qua từng vành nón.", products: "Nón lá bài thơ", stories: "Nét Huế qua vành nón", activities: "Tự tay làm nón lá", verification: "Chờ xác minh", status: "Hoạt động" },
-    { id: 5, name: "Đặng Minh Tâm", craft: "Sơn mài", village: "Hạ Thái", location: "Thường Tín, Hà Nội", experience: "21 năm", bio: "Nghệ nhân sơn mài với niềm say mê chất liệu và màu sắc truyền thống.", journey: "Thử nghiệm kết hợp kỹ thuật sơn mài truyền thống với ngôn ngữ tạo hình đương đại.", products: "Tranh sơn mài hoa sen", stories: "Sắc màu sơn mài truyền thống", activities: "Tìm hiểu nghệ thuật sơn mài", verification: "Từ chối", status: "Hoạt động" },
-  ],
+  accounts: [],
+  artisans: [],
   crafts: [
     { id: 1, code: "NN001", name: "Gốm Bát Tràng", village: "Làng gốm Bát Tràng", location: "Gia Lâm, Hà Nội", history: "Di sản gốm hơn 700 năm bên dòng sông Hồng.", process: "Tạo dáng, phơi, tráng men và nung lò.", value: "Tinh hoa đất Việt", image: "https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=700&q=80", status: "Đang hoạt động" },
     { id: 2, code: "NN002", name: "Dệt lụa Vạn Phúc", village: "Làng lụa Vạn Phúc", location: "Hà Đông, Hà Nội", history: "Làng nghề dệt lụa lâu đời của xứ Đoài.", process: "Ươm tơ, mắc cửi và dệt lụa.", value: "Nét đẹp tơ tằm", image: "https://images.unsplash.com/photo-1600166898405-da9535204843?auto=format&fit=crop&w=700&q=80", status: "Đang hoạt động" },
@@ -217,6 +206,39 @@ const initialData = {
     { id: 3, name: "Bài viết về làng nghề", type: "Câu chuyện văn hóa", author: "Người dùng cộng đồng", reason: "Báo cáo nhầm nội dung", reported: "10/10/2026 · 11:10", status: "Không vi phạm" },
   ],
 };
+
+function formatAccountRole(value) {
+  const normalized = String(value || "").toLowerCase();
+  return ({
+    quan_tri: "Quản trị viên",
+    admin: "Quản trị viên",
+    nghe_nhan: "Nghệ nhân",
+    artisans: "Nghệ nhân",
+    du_khach: "Du khách",
+    visitor: "Du khách",
+  })[normalized] || value || "Chưa rõ";
+}
+
+function formatAccountStatus(value) {
+  const normalized = String(value || "").toLowerCase();
+  if (["hoat_dong", "active", "hoạt động"].includes(normalized)) return "Hoạt động";
+  if (["bi_khoa", "locked", "suspended", "bị khóa"].includes(normalized)) return "Bị khóa";
+  return "Chưa rõ";
+}
+
+function formatAdminDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("vi-VN");
+}
+
+function formatExperienceDuration(minutes) {
+  const totalMinutes = Number(minutes);
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) return "";
+  const hours = Math.floor(totalMinutes / 60);
+  const remainder = totalMinutes % 60;
+  return [hours ? `${hours} giờ` : "", remainder ? `${remainder} phút` : ""].filter(Boolean).join(" ");
+}
 
 const overviewMetrics = [
   { label: "Tổng số tài khoản", value: "2.486", change: "+12,8%", icon: Users, tone: "brown" },
@@ -317,17 +339,102 @@ function DashboardOverview({ records, activities }) {
   );
 }
 
-function AccountModal({ modal, onClose, onSave, onConfirm }) {
+function parseEvidenceUrl(value) {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    return { href: url.href, pathname: url.pathname.toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+function AccountModal({ modal, onClose, onSave, onConfirm, onReasonChange }) {
   if (!modal) return null;
   const isConfirm = modal.type === "confirm";
   const isView = modal.type === "view";
   const mediaPreview = modal.record?.preview || modal.record?.image;
+  const renderEvidence = (documents) => {
+    if (!Array.isArray(documents) || documents.length === 0) {
+      return <strong>Chưa có minh chứng</strong>;
+    }
+
+    return (
+      <div className="admin-proof-list">
+        {documents.map((document, index) => {
+          const parsedUrl = parseEvidenceUrl(document?.url);
+          const type = String(document?.type || "").toLowerCase();
+          const isImage = type !== "minh_chung_link" && parsedUrl
+            && (type === "hinh_anh"
+              || /\/image\/upload\//.test(parsedUrl.pathname)
+              || /\.(avif|bmp|gif|jpe?g|png|webp)$/.test(parsedUrl.pathname));
+          const title = document?.caption
+            || (type === "minh_chung_link" ? "Liên kết minh chứng" : `Minh chứng ${index + 1}`);
+          const typeLabel = type === "minh_chung_link" ? "Liên kết minh chứng"
+            : type === "hinh_anh" ? "Ảnh hồ sơ"
+              : isImage ? "Ảnh minh chứng" : "Tệp minh chứng";
+          const uploadedAt = document?.uploaded_at
+            ? new Date(document.uploaded_at).toLocaleDateString("vi-VN")
+            : "";
+
+          return (
+            <article className="admin-proof-item" key={`${document?.url || title}-${index}`}>
+              {isImage && (
+                <a className="admin-proof-image-link" href={parsedUrl.href} target="_blank" rel="noreferrer">
+                  <img className="admin-proof-image" src={parsedUrl.href} alt={title} loading="lazy" />
+                </a>
+              )}
+              <div className="admin-proof-info">
+                <strong>{title}</strong>
+                <small>{typeLabel}{uploadedAt ? ` · ${uploadedAt}` : ""}</small>
+                {parsedUrl
+                  ? <a href={parsedUrl.href} target="_blank" rel="noreferrer">{isImage ? "Mở ảnh đầy đủ" : "Mở minh chứng"}</a>
+                  : <small>Liên kết minh chứng không hợp lệ.</small>}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
         <div className="admin-modal-heading"><div><span className="admin-eyebrow">TINH HOA VIỆT · QUẢN TRỊ</span><h2 id="admin-modal-title">{modal.title}</h2></div><button className="admin-icon-button" type="button" onClick={onClose} aria-label="Đóng"><X size={18} /></button></div>
-        {isConfirm ? <><p className="admin-confirm-copy">{modal.message}</p><div className="admin-modal-actions"><button className="admin-secondary-button" type="button" onClick={onClose}>Hủy</button><button className="admin-danger-button" type="button" onClick={onConfirm}>{modal.confirmLabel || "Xác nhận"}</button></div></> : isView ? <>{modal.record?.type === "Video" && modal.record.video ? <video className="admin-detail-media admin-detail-video" controls preload="metadata" poster={mediaPreview} aria-label={`Video: ${modal.record.name}`}><source src={modal.record.video} type="video/mp4" />Trình duyệt không hỗ trợ phát video.</video> : mediaPreview && <div className="admin-detail-media"><img src={mediaPreview} alt={modal.record.name} /></div>}<div className="admin-detail-list">{Object.entries(modal.record || {}).filter(([key]) => key !== "id" && key !== "preview" && key !== "image" && key !== "video").map(([key, value]) => <div key={key}><span>{modal.labels[key] || key}</span><strong>{value || "Chưa cập nhật"}</strong></div>)}</div><div className="admin-modal-actions"><button className="admin-primary-button" type="button" onClick={onClose}>Đóng</button></div></> : <form onSubmit={onSave}><div className="admin-form-grid">{modal.fields.map((field) => <label className={field.wide ? "wide" : ""} key={field.key}><span>{field.label}</span>{field.options ? <select name={field.key} defaultValue={modal.record?.[field.key] || field.options[0]}>{field.options.map((option) => <option key={option}>{option}</option>)}</select> : field.multiline ? <textarea name={field.key} rows="3" defaultValue={modal.record?.[field.key] || ""} placeholder={field.label} /> : <input type={field.url ? "url" : "text"} name={field.key} defaultValue={modal.record?.[field.key] || ""} placeholder={field.label} />}</label>)}</div><div className="admin-modal-actions"><button className="admin-secondary-button" type="button" onClick={onClose}>Hủy</button><button className="admin-primary-button" type="submit">{modal.type === "edit" ? "Lưu thay đổi" : "Thêm mới"}</button></div></form>}
+        {isConfirm ? (
+          <>
+            <p className="admin-confirm-copy">{modal.message}</p>
+            {["reject", "warn"].includes(modal.action) && (
+              <label className="admin-rejection-reason">
+                <span>{modal.action === "warn" ? "Lý do cảnh báo nghệ nhân" : "Lý do từ chối hồ sơ"} <b>*</b></span>
+                <textarea
+                  rows="4"
+                  maxLength="2000"
+                  value={modal.reason || ""}
+                  onChange={(event) => onReasonChange(event.target.value)}
+                  placeholder={modal.action === "warn"
+                    ? "Nêu rõ lý do cảnh báo để nghệ nhân nhận được trong thông báo..."
+                    : "Nêu rõ thông tin cần nghệ nhân bổ sung hoặc chỉnh sửa..."}
+                  required
+                />
+                <small>{(modal.reason || "").length}/2000 ký tự</small>
+              </label>
+            )}
+            <div className="admin-modal-actions">
+              <button className="admin-secondary-button" type="button" onClick={onClose}>Hủy</button>
+              <button
+                className="admin-danger-button"
+                type="button"
+                disabled={["reject", "warn"].includes(modal.action) && !modal.reason?.trim()}
+                onClick={onConfirm}
+              >
+                {modal.confirmLabel || "Xác nhận"}
+              </button>
+            </div>
+          </>
+        ) : isView ? <>{modal.record?.type === "Video" && modal.record.video ? <video className="admin-detail-media admin-detail-video" controls preload="metadata" poster={mediaPreview} aria-label={`Video: ${modal.record.name}`}><source src={modal.record.video} type="video/mp4" />Trình duyệt không hỗ trợ phát video.</video> : mediaPreview && <div className="admin-detail-media"><img src={mediaPreview} alt={modal.record.name} /></div>}<div className="admin-detail-list">{Object.entries(modal.record || {}).filter(([key]) => key !== "id" && key !== "preview" && key !== "image" && key !== "video").map(([key, value]) => <div className={key === "documents" ? "admin-detail-evidence-row" : ""} key={key}><span>{modal.labels[key] || key}</span>{key === "documents" ? renderEvidence(value) : <strong>{value || "Chưa cập nhật"}</strong>}</div>)}</div><div className="admin-modal-actions"><button className="admin-primary-button" type="button" onClick={onClose}>Đóng</button></div></> : <form onSubmit={onSave}><div className="admin-form-grid">{modal.fields.map((field) => <label className={field.wide ? "wide" : ""} key={field.key}><span>{field.label}</span>{field.options ? <select name={field.key} defaultValue={modal.record?.[field.key] || field.options[0]}>{field.options.map((option) => <option key={option}>{option}</option>)}</select> : field.multiline ? <textarea name={field.key} rows="3" defaultValue={modal.record?.[field.key] || ""} placeholder={field.label} /> : <input type={field.url ? "url" : "text"} name={field.key} defaultValue={modal.record?.[field.key] || ""} placeholder={field.label} />}</label>)}</div><div className="admin-modal-actions"><button className="admin-secondary-button" type="button" onClick={onClose}>Hủy</button><button className="admin-primary-button" type="submit">{modal.type === "edit" ? "Lưu thay đổi" : "Thêm mới"}</button></div></form>}
       </section>
     </div>
   );
@@ -396,6 +503,15 @@ export default function AdminDashboard() {
   const location = useLocation();
   const navigate = useNavigate();
   const [records, setRecords] = useState(initialData);
+  const [loadingPages, setLoadingPages] = useState({
+    accounts: true,
+    artisans: true,
+    crafts: true,
+    products: true,
+    stories: true,
+    experiences: true,
+  });
+  const [loadErrors, setLoadErrors] = useState({});
   const [activities, setActivities] = useState(initialActivity);
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState("");
@@ -411,22 +527,53 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (pageKey !== "artisans") return undefined;
     let ignore = false;
-    artisanProfileService.getAdminArtisans()
+    adminAccountService.getAll()
       .then((items) => {
         if (ignore) return;
         setRecords((current) => ({
           ...current,
+          accounts: items.map((item) => ({
+            id: Number(item.id),
+            name: item.ho_ten || "Tài khoản",
+            email: item.email || "",
+            phone: item.sdt || "",
+            role: formatAccountRole(item.vai_tro),
+            created: formatAdminDate(item.ngay_tao),
+            status: formatAccountStatus(item.trang_thai),
+            image: item.anh_dai_dien || "",
+          })),
+        }));
+      })
+      .catch((error) => {
+        if (!ignore) setLoadErrors((current) => ({ ...current, accounts: error.message }));
+      })
+      .finally(() => {
+        if (!ignore) setLoadingPages((current) => ({ ...current, accounts: false }));
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+    artisanProfileService.getAdminArtisans()
+      .then((items) => {
+        if (ignore) return;
+        const verificationLabels = {
+          da_xac_minh: "Đã xác minh",
+          cho_xac_minh: "Chờ xác minh",
+          tu_choi: "Từ chối",
+          chua_xac_minh: "Chưa gửi",
+        };
+        const getDocuments = (item) => (Array.isArray(item.tai_lieu) ? item.tai_lieu : []);
+        setRecords((current) => ({
+          ...current,
           artisans: items.map((item) => {
-            const statusLabels = {
-              da_xac_minh: "Đã xác minh",
-              cho_xac_minh: "Chờ xác minh",
-              tu_choi: "Từ chối",
-              chua_xac_minh: "Chưa gửi",
-            };
-            const documents = Array.isArray(item.tai_lieu) ? item.tai_lieu : [];
-            const firstImage = documents.find((document) => document.type === "hinh_anh");
+            const artisanDocuments = getDocuments(item);
+            const firstImage = artisanDocuments.find((document) => document.type === "hinh_anh");
             return {
               id: Number(item.id),
               name: item.ho_ten || "Nghệ nhân",
@@ -438,73 +585,153 @@ export default function AdminDashboard() {
               experience: `${item.so_nam_kn || 0} năm`,
               bio: item.gioi_thieu || "",
               journey: item.qua_trinh_lam_nghe || "",
-              verification: statusLabels[item.trang_thai_xac_minh] || "Chưa gửi",
-              status: "Hoạt động",
-              image: firstImage?.url || item.anh_dai_dien || "",
-              documents,
+              verification: verificationLabels[item.trang_thai_xac_minh] || "Chưa gửi",
+              status: formatAccountStatus(item.trang_thai_tk),
+              image: item.anh_dai_dien || firstImage?.url || "",
+              documents: artisanDocuments,
             };
           }),
         }));
       })
       .catch((error) => {
-        if (!ignore) notify(error.message);
+        if (!ignore) setLoadErrors((current) => ({ ...current, artisans: error.message }));
+      })
+      .finally(() => {
+        if (!ignore) setLoadingPages((current) => ({ ...current, artisans: false }));
       });
+
     return () => {
       ignore = true;
     };
-  }, [pageKey]);
+  }, []);
 
   useEffect(() => {
-    if (pageKey !== "products") return undefined;
     let ignore = false;
-    productService.getAdminAll()
-      .then((items) => {
-        if (ignore) return;
-        const statusLabels = {
-          da_dang: "Đã duyệt",
-          cho_duyet: "Chờ duyệt",
-          nhap: "Bản nháp",
-          bi_an: "Đã ẩn",
-        };
-        setRecords((current) => ({
-          ...current,
-          products: items.map((item) => {
-            const image = (item.media || []).find((media) => media.type === "hinh_anh")?.url || "";
-            const video = (item.media || []).find((media) => media.type === "video")?.url || "";
-            return {
-              id: Number(item.id),
-              name: item.title,
-              artisan: item.artisan,
-              category: item.category,
-              craft: item.craft || "",
-              price: `${Number(item.price || 0).toLocaleString("vi-VN")} đ`,
-              material: item.material || "",
-              process: item.process || "",
-              description: item.description || "",
-              image,
-              video,
-              created: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : "",
-              status: statusLabels[item.status] || item.status,
-            };
-          }),
-        }));
-      })
-      .catch((error) => {
-        if (!ignore) {
-          setToast(error.message);
-          window.setTimeout(() => setToast(""), 3000);
-        }
-      });
+    const loadPage = (key, request, mapItems) => {
+      request()
+        .then((items) => {
+          if (ignore) return;
+          if (!Array.isArray(items)) throw new Error("Máy chủ trả về dữ liệu không đúng định dạng.");
+          setRecords((current) => ({ ...current, [key]: mapItems(items) }));
+          setLoadErrors((current) => {
+            const next = { ...current };
+            delete next[key];
+            return next;
+          });
+        })
+        .catch((error) => {
+          if (!ignore) setLoadErrors((current) => ({ ...current, [key]: error.message }));
+        })
+        .finally(() => {
+          if (!ignore) setLoadingPages((current) => ({ ...current, [key]: false }));
+        });
+    };
+
+    loadPage("products", () => productService.getAdminAll(), (items) => items.map((item) => {
+      const statusLabels = {
+        da_dang: "Đã duyệt",
+        cho_duyet: "Chờ duyệt",
+        nhap: "Bản nháp",
+        bi_an: "Đã ẩn",
+      };
+      const media = Array.isArray(item.media) ? item.media : [];
+      return {
+        id: item.id,
+        name: item.title || "Sản phẩm",
+        artisan: item.artisan || "",
+        category: item.category || "",
+        craft: item.craft || "",
+        price: item.price === null || item.price === undefined
+          ? ""
+          : `${Number(item.price).toLocaleString("vi-VN")} đ`,
+        material: item.material || "",
+        process: item.process || "",
+        description: item.description || "",
+        image: media.find((asset) => asset.type === "hinh_anh")?.url || "",
+        video: media.find((asset) => asset.type === "video")?.url || "",
+        created: formatAdminDate(item.created_at),
+        status: statusLabels[item.status] || item.status || "Chưa rõ",
+      };
+    }));
+
+    loadPage("crafts", () => adminContentService.getCrafts(), (items) => items.map((item) => ({
+      id: item.id,
+      code: item.code || `NT${String(item.id).padStart(3, "0")}`,
+      name: item.name || "Nghề truyền thống",
+      village: item.village || "",
+      location: item.location || "",
+      history: item.history || "",
+      process: item.process || "",
+      value: item.value || "",
+      image: item.image || "",
+      status: ({ hoat_dong: "Đang hoạt động", tam_ngung: "Đã ẩn" })[item.status] || item.status || "Chưa rõ",
+    })));
+
+    loadPage("stories", () => adminContentService.getStories(), (items) => items.map((item) => {
+      const categoryLabels = {
+        cau_chuyen_nghe: "Câu chuyện và nghề truyền thống",
+        gia_tri_van_hoa: "Giá trị văn hóa",
+        hanh_trinh_nghe_nhan: "Hành trình nghệ nhân",
+        quy_trinh_ky_thuat: "Quy trình và kỹ thuật làm nghề",
+        phong_tuc_le_hoi: "Phong tục và lễ hội",
+        khac: "Khác",
+      };
+      const statusLabels = {
+        da_dang: "Đã duyệt",
+        cho_duyet: "Chờ duyệt",
+        nhap: "Bản nháp",
+        bi_an: "Đã ẩn",
+      };
+      return {
+        id: item.id,
+        name: item.title || "Nội dung văn hóa",
+        artisan: item.artisan || "",
+        craft: item.craft || "",
+        topic: categoryLabels[item.category] || item.category || "Khác",
+        created: formatAdminDate(item.created_at),
+        image: item.image || "",
+        summary: item.summary || "",
+        content: item.content || "",
+        status: statusLabels[item.status] || item.status || "Chưa rõ",
+      };
+    }));
+
+    loadPage("experiences", () => adminContentService.getExperiences(), (items) => items.map((item) => {
+      const statusLabels = {
+        dang_mo: "Đã duyệt",
+        cho_duyet: "Chờ duyệt",
+        nhap: "Bản nháp",
+        tam_ngung: "Tạm ngưng",
+        bi_an: "Đã ẩn",
+      };
+      return {
+        id: item.id,
+        name: item.title || "Hoạt động trải nghiệm",
+        artisan: item.artisan || "",
+        craft: item.craft || "",
+        village: item.village || "",
+        location: item.location || "",
+        duration: formatExperienceDuration(item.duration),
+        schedule: item.schedule || "",
+        capacity: item.capacity ? `${item.capacity} người` : "",
+        created: formatAdminDate(item.created_at),
+        description: item.description || "",
+        requirements: item.requirements || "",
+        image: item.image || "",
+        status: statusLabels[item.status] || item.status || "Chưa rõ",
+      };
+    }));
+
     return () => {
       ignore = true;
     };
-  }, [pageKey]);
+  }, []);
   const logActivity = (message) => setActivities((current) => [{ text: message, time: "Vừa xong" }, ...current].slice(0, 5));
 
   const openForm = (pageName, definition, record = null) => {
     const isCraft = pageName === "crafts";
     const fieldLabels = {
-      name: "Tên nội dung", email: "Email", phone: "Số điện thoại", role: "Vai trò", created: "Ngày tạo",
+      name: "Tên người dùng", email: "Email", phone: "Số điện thoại", role: "Vai trò", created: "Ngày tạo",
       status: "Trạng thái", craft: "Nghề truyền thống", village: "Làng nghề", location: "Địa phương / địa điểm",
       category: "Danh mục sản phẩm", price: "Giá tham khảo",
       history: "Lịch sử hình thành", process: "Quy trình thực hiện", value: "Giá trị văn hóa",
@@ -512,13 +739,15 @@ export default function AdminDashboard() {
       verification: "Trạng thái xác minh", products: "Sản phẩm đã đăng",
       stories: "Câu chuyện văn hóa", activities: "Hoạt động trải nghiệm",
       artisan: "Nghệ nhân đăng tải", material: "Chất liệu", topic: "Chủ đề",
-      content: "Nội dung", description: "Mô tả", requirements: "Yêu cầu tham gia", duration: "Thời lượng",
+      content: "Nội dung", summary: "Tóm tắt", description: "Mô tả", requirements: "Yêu cầu tham gia", duration: "Thời lượng",
       schedule: "Thời gian tổ chức", capacity: "Số người tối đa", type: "Loại nội dung", visitor: "Du khách",
       subject: "Nghệ nhân / hoạt động", rating: "Số sao", comment: "Nội dung nhận xét",
       author: "Người đăng", reason: "Lý do báo cáo", reported: "Thời gian báo cáo",
       image: "Đường dẫn hình ảnh", preview: "Đường dẫn hình ảnh xem trước", video: "Đường dẫn video",
     };
-    const fields = definition.fields.filter((key) => key !== "id" && key !== "code").map((key) => {
+    const fields = definition.fields.filter((key) => key !== "id"
+      && key !== "code"
+      && !(["accounts", "artisans"].includes(pageName) && key === "created")).map((key) => {
       const field = { key, label: fieldLabels[key] || key, wide: ["content", "history", "process", "value", "comment", "reason", "bio", "journey", "description", "requirements", "image", "preview", "video"].includes(key), multiline: ["content", "history", "process", "value", "comment", "reason", "bio", "journey", "description", "requirements"].includes(key), url: key === "image" || key === "preview" || key === "video" };
       if (key === "status") field.options = ({
         accounts: ["Hoạt động", "Bị khóa"],
@@ -538,7 +767,13 @@ export default function AdminDashboard() {
       if (isCraft && key === "status") field.options = ["Đang hoạt động", "Chờ duyệt", "Đã ẩn"];
       return field;
     });
-    setModal({ type: record ? "edit" : "add", title: record ? "Chỉnh sửa thông tin" : `Thêm ${isCraft ? "nghề truyền thống" : "nội dung"}`, pageKey: pageName, fields, record });
+    setModal({
+      type: record ? "edit" : "add",
+      title: record ? "Chỉnh sửa thông tin" : definition.addLabel || `Thêm ${isCraft ? "nghề truyền thống" : "nội dung"}`,
+      pageKey: pageName,
+      fields,
+      record,
+    });
   };
 
   const handleSave = (event) => {
@@ -549,6 +784,9 @@ export default function AdminDashboard() {
       if (record) return { ...current, [targetKey]: current[targetKey].map((item) => item.id === record.id ? { ...item, ...formData } : item) };
       const nextId = Math.max(0, ...current[targetKey].map((item) => item.id)) + 1;
       const newRecord = { id: nextId, ...formData };
+      if (targetKey === "accounts" || targetKey === "artisans") {
+        newRecord.created = formatAdminDate(new Date());
+      }
       if (targetKey === "crafts") newRecord.code = `NN${String(nextId).padStart(3, "0")}`;
       return { ...current, [targetKey]: [newRecord, ...current[targetKey]] };
     });
@@ -566,21 +804,39 @@ export default function AdminDashboard() {
   };
 
   const handleAction = (pageName, record, action) => {
-    if (action === "toggle" || action === "reject" || action === "clear" || action === "verify") {
+    if (action === "toggle" || action === "reject" || action === "clear" || action === "verify" || action === "warn") {
       const actionLabel = action === "verify" ? "Xác minh hồ sơ"
         : action === "reject" ? "Từ chối xác minh"
         : action === "clear" ? "Đánh dấu không vi phạm"
+          : action === "warn" ? "Gửi cảnh báo cho nghệ nhân"
           : pageName === "accounts" || pageName === "artisans"
             ? (record.status === "Bị khóa" ? "Mở khóa tài khoản" : "Khóa tài khoản")
-            : record.status === "Đã ẩn" ? "Hiển thị lại nội dung" : "Ẩn nội dung";
+            : pageName === "crafts"
+              ? (record.status === "Đã ẩn" ? "Hiện nghề truyền thống" : "Ẩn nghề truyền thống")
+              : pageName === "products"
+                ? (record.status === "Đã ẩn" ? "Hiện sản phẩm" : "Ẩn sản phẩm")
+                : pageName === "stories"
+                  ? (record.status === "Đã ẩn" ? "Hiện nội dung văn hóa" : "Ẩn nội dung văn hóa")
+                  : pageName === "experiences"
+                    ? (record.status === "Đã ẩn" ? "Hiện hoạt động trải nghiệm" : "Ẩn hoạt động trải nghiệm")
+                    : record.status === "Đã ẩn" ? "Hiển thị lại nội dung" : "Ẩn nội dung";
+      const warningMessage = {
+        crafts: `Lý do cảnh báo sẽ được gửi đến nghệ nhân đã chọn nghề “${record.name}”.`,
+        products: `Lý do cảnh báo sẽ được gửi đến nghệ nhân sở hữu sản phẩm “${record.name}”.`,
+        stories: `Lý do cảnh báo sẽ được gửi đến nghệ nhân sở hữu nội dung văn hóa “${record.name}”.`,
+        experiences: `Lý do cảnh báo sẽ được gửi đến nghệ nhân phụ trách hoạt động “${record.name}”.`,
+      }[pageName];
       setModal({
         type: "confirm",
         action,
-        title: `Xác nhận ${actionLabel.toLowerCase()}`,
+        title: action === "warn" ? actionLabel : `Xác nhận ${actionLabel.toLowerCase()}`,
         pageKey: pageName,
         record,
-        message: `Bạn có chắc muốn ${actionLabel.toLowerCase()} “${record.name || record.visitor || record.email}”?`,
-        confirmLabel: actionLabel,
+        ...(["reject", "warn"].includes(action) ? { reason: "" } : {}),
+        message: action === "warn"
+          ? warningMessage
+          : `Bạn có chắc muốn ${actionLabel.toLowerCase()} “${record.name || record.visitor || record.email}”?`,
+        confirmLabel: action === "warn" ? "Gửi cảnh báo" : actionLabel,
       });
       return;
     }
@@ -598,24 +854,63 @@ export default function AdminDashboard() {
       journey: "Quá trình gìn giữ nghề", products: "Sản phẩm đã đăng",
       stories: "Câu chuyện văn hóa", activities: "Hoạt động trải nghiệm",
       artisan: "Nghệ nhân", material: "Chất liệu", topic: "Chủ đề",
-      content: "Nội dung", description: "Mô tả", requirements: "Yêu cầu tham gia",
+      content: "Nội dung", summary: "Tóm tắt", description: "Mô tả", requirements: "Yêu cầu tham gia",
       duration: "Thời lượng", schedule: "Thời gian", capacity: "Sức chứa",
       type: "Loại nội dung", visitor: "Du khách", subject: "Được đánh giá", rating: "Số sao",
       comment: "Nhận xét", author: "Người đăng", reason: "Lý do báo cáo", reported: "Thời gian báo cáo",
-      image: "Hình ảnh", preview: "Hình ảnh xem trước", video: "Video",
+      image: "Hình ảnh", preview: "Hình ảnh xem trước", video: "Video", documents: "Minh chứng",
     })[field] || field]));
+    labels.documents = "Minh chứng";
     setModal({ type: "view", title: pageName === "artisans" ? "Hồ sơ nghệ nhân" : "Chi tiết nội dung", record, labels });
   };
 
   const confirmDelete = (pageName, record) => setModal({ type: "confirm", action: "delete", title: "Xác nhận xóa nội dung", pageKey: pageName, record, message: `Bạn có chắc muốn xóa “${record.name || record.visitor || record.email}”? Thao tác này chỉ tác động lên dữ liệu mẫu của phiên hiện tại.`, confirmLabel: "Xóa nội dung" });
   const confirmModalAction = () => {
     const { pageKey: targetKey, record } = modal;
+    if (modal.action === "warn") {
+      if (!modal.reason?.trim()) {
+        notify("Vui lòng nhập lý do cảnh báo.");
+        return;
+      }
+      const warningServices = {
+        crafts: () => adminContentService.warnCraftArtisans(record.id, modal.reason.trim()),
+        products: () => productService.warnArtisan(record.id, modal.reason.trim()),
+        stories: () => adminContentService.warnStoryArtisan(record.id, modal.reason.trim()),
+        experiences: () => adminContentService.warnExperienceArtisan(record.id, modal.reason.trim()),
+      };
+      const sendWarning = warningServices[targetKey]?.();
+      if (!sendWarning) {
+        notify("Không thể gửi cảnh báo cho loại nội dung này.");
+        return;
+      }
+      sendWarning
+        .then((result) => {
+          setModal(null);
+          const recipientCount = Number(result?.recipientCount) || 0;
+          const subjectTypes = {
+            crafts: "nghề",
+            products: "sản phẩm",
+            stories: "nội dung văn hóa",
+            experiences: "hoạt động trải nghiệm",
+          };
+          const subjectType = subjectTypes[targetKey];
+          const message = `Đã gửi cảnh báo về ${subjectType} “${record.name}” đến ${recipientCount} nghệ nhân.`;
+          notify(message);
+          logActivity(message);
+        })
+        .catch((error) => notify(error.message));
+      return;
+    }
     if (modal.action === "verify" || modal.action === "reject") {
+      if (modal.action === "reject" && !modal.reason?.trim()) {
+        notify("Vui lòng nhập lý do từ chối hồ sơ.");
+        return;
+      }
       const status = modal.action === "verify" ? "da_xac_minh" : "tu_choi";
       const message = modal.action === "verify"
         ? `Đã xác minh nghệ nhân ${record.name}.`
         : `Đã từ chối xác minh hồ sơ ${record.name}.`;
-      artisanProfileService.updateVerificationStatus(record.id, status)
+      artisanProfileService.updateVerificationStatus(record.id, status, modal.reason || "")
         .then(() => updateRecord(
           targetKey,
           record,
@@ -627,8 +922,58 @@ export default function AdminDashboard() {
     }
     if (modal.action === "clear") return updateRecord(targetKey, record, { status: "Không vi phạm" }, "Đã đóng báo cáo: nội dung không vi phạm.");
     if (modal.action === "toggle") {
-      if (targetKey === "accounts") return updateRecord(targetKey, record, { status: record.status === "Bị khóa" ? "Hoạt động" : "Bị khóa" }, record.status === "Bị khóa" ? "Đã mở khóa tài khoản." : "Đã khóa tài khoản.");
-      if (targetKey === "artisans") return updateRecord(targetKey, record, { status: record.status === "Bị khóa" ? "Hoạt động" : "Bị khóa" }, record.status === "Bị khóa" ? "Đã mở khóa tài khoản nghệ nhân." : "Đã khóa tài khoản nghệ nhân.");
+      if (targetKey === "accounts" || targetKey === "artisans") {
+        const nextStatus = record.status === "Bị khóa" ? "hoat_dong" : "bi_khoa";
+        const nextLabel = nextStatus === "bi_khoa" ? "Bị khóa" : "Hoạt động";
+        const message = nextStatus === "bi_khoa"
+          ? `Đã khóa tài khoản ${record.name}.`
+          : `Đã mở khóa tài khoản ${record.name}.`;
+        adminAccountService.updateStatus(record.id, nextStatus)
+          .then(() => updateRecord(targetKey, record, { status: nextLabel }, message))
+          .catch((error) => notify(error.message));
+        return;
+      }
+      if (targetKey === "crafts") {
+        const nextStatus = record.status === "Đã ẩn" ? "hoat_dong" : "tam_ngung";
+        const nextLabel = nextStatus === "hoat_dong" ? "Đang hoạt động" : "Đã ẩn";
+        const message = nextStatus === "hoat_dong"
+          ? `Đã hiển thị lại nghề “${record.name}”.`
+          : `Đã ẩn nghề “${record.name}” khỏi danh mục chung.`;
+        adminContentService.updateCraftStatus(record.id, nextStatus)
+          .then(() => updateRecord(targetKey, record, { status: nextLabel }, message))
+          .catch((error) => notify(error.message));
+        return;
+      }
+      if (targetKey === "products") {
+        const nextStatus = record.status === "Đã ẩn" ? "da_dang" : "bi_an";
+        const nextLabel = nextStatus === "da_dang" ? "Đã duyệt" : "Đã ẩn";
+        const message = nextStatus === "da_dang"
+          ? `Đã hiển thị lại sản phẩm “${record.name}”.`
+          : `Đã ẩn sản phẩm “${record.name}”.`;
+        productService.updateAdminVisibility(record.id, nextStatus)
+          .then(() => updateRecord(targetKey, record, { status: nextLabel }, message))
+          .catch((error) => notify(error.message));
+        return;
+      }
+      if (targetKey === "stories" || targetKey === "experiences") {
+        const statusByPage = {
+          stories: { visible: "da_dang", label: "nội dung văn hóa" },
+          experiences: { visible: "dang_mo", label: "hoạt động trải nghiệm" },
+        };
+        const config = statusByPage[targetKey];
+        const nextStatus = record.status === "Đã ẩn" ? config.visible : "bi_an";
+        const nextLabel = nextStatus === "bi_an" ? "Đã ẩn" : "Đã duyệt";
+        const message = nextStatus === "bi_an"
+          ? `Đã ẩn ${config.label} “${record.name}”.`
+          : `Đã hiển thị lại ${config.label} “${record.name}”.`;
+        const updateStatus = targetKey === "stories"
+          ? adminContentService.updateStoryStatus(record.id, nextStatus)
+          : adminContentService.updateExperienceStatus(record.id, nextStatus);
+        updateStatus
+          .then(() => updateRecord(targetKey, record, { status: nextLabel }, message))
+          .catch((error) => notify(error.message));
+        return;
+      }
       if (targetKey === "reports") return updateRecord(targetKey, record, { status: "Đã ẩn" }, "Đã ẩn nội dung được báo cáo.");
       if (targetKey === "reviews") return updateRecord(targetKey, record, { status: record.status === "Đã ẩn" ? "Hiển thị" : "Đã ẩn" }, record.status === "Đã ẩn" ? "Đã hiển thị lại đánh giá." : "Đã ẩn đánh giá.");
       return updateRecord(targetKey, record, { status: record.status === "Đã ẩn" ? "Đã duyệt" : "Đã ẩn" }, record.status === "Đã ẩn" ? "Đã hiển thị lại nội dung." : "Đã ẩn nội dung.");
@@ -649,6 +994,8 @@ export default function AdminDashboard() {
   // Giữ dữ liệu và các thao tác quản trị ở shell để điều hướng giữa các trang không làm mất trạng thái.
   const outletContext = {
     records,
+    loadingPages,
+    loadErrors,
     activities,
     modal,
     openForm,
@@ -693,7 +1040,13 @@ export default function AdminDashboard() {
         className="admin-backdrop" aria-label="Đóng menu" 
         onClick={() => setSidebarOpen(false)} />
         }
-      <AccountModal modal={modal} onClose={() => setModal(null)} onSave={handleSave} onConfirm={confirmModalAction} />
+      <AccountModal
+        modal={modal}
+        onClose={() => setModal(null)}
+        onSave={handleSave}
+        onConfirm={confirmModalAction}
+        onReasonChange={(reason) => setModal((current) => current ? { ...current, reason } : current)}
+      />
       {toast && <div className="admin-toast" role="status"><BadgeCheck size={17} />{toast}</div>}
     </div>
   );

@@ -73,7 +73,12 @@ const artisanCraftController = {
                   nt.gia_tri_van_hoa AS cultural_value,
                   coalesce(
                     nt.anh_dai_dien,
-                    (SELECT tk.anh_dai_dien FROM tai_khoan tk WHERE tk.ma_tk = $1)
+                    (
+                      SELECT avatar.duong_dan_tep
+                      FROM tai_khoan tk
+                      JOIN da_phuong_tien avatar ON avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                      WHERE tk.ma_tk = $1
+                    )
                   ) AS image,
                   nt.trang_thai_hoat_dong AS status, nnn.nam_bat_dau AS start_year,
                   nnn.qua_trinh_lam_nghe AS career_journey,
@@ -96,6 +101,7 @@ const artisanCraftController = {
            FROM nghe_truyen_thong nt
            LEFT JOIN nghe_nhan_nghe nnn
              ON nnn.ma_nghe = nt.ma_nghe AND nnn.ma_nn = $1
+           WHERE nt.trang_thai_hoat_dong = 'hoat_dong' OR nnn.ma_nn IS NOT NULL
            ORDER BY selected DESC, nt.ten_nghe`,
           [req.user.id]
         );

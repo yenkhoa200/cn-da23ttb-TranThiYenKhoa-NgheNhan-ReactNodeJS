@@ -5116,7 +5116,9 @@
 
 .tourist-artisans-selects label {
   display: flex;
-  min-width: 132px;
+  width: 220px;
+  min-width: 220px;
+  max-width: 220px;
   height: 39px;
   align-items: center;
   gap: 7px;
@@ -5146,12 +5148,14 @@
 }
 
 .tourist-artisans-selects label:first-child {
-  min-width: 153px;
+  width: 220px;
+  min-width: 220px;
 }
 
 .tourist-artisans-selects select {
   width: 100%;
   min-width: 0;
+  overflow: hidden;
   appearance: none;
   border: 0;
   outline: 0;
@@ -5159,6 +5163,8 @@
   color: #34372f;
   font-size: 10px;
   cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tourist-artisans-selects label > svg:last-child {
@@ -6097,13 +6103,15 @@
 
   .tourist-artisans-selects {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
     gap: 6px;
   }
 
   .tourist-artisans-selects label,
   .tourist-artisans-selects label:first-child {
+    width: 100%;
     min-width: 0;
+    max-width: none;
     height: 35px;
     padding: 0 8px;
   }
@@ -6510,6 +6518,59 @@
     margin-top: 9px;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+  }
+
+  .tourist-home-feature-copy > .tourist-home-feature-info {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: center;
+    min-height: 24px;
+    margin: 5px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .tourist-home-feature-info > svg {
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #a34f32 !important;
+    box-shadow: none;
+  }
+
+  .tourist-home-feature-info > span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .tourist-home-feature-info small {
+    color: #9b927f;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+
+  .tourist-home-feature-info strong {
+    overflow: hidden;
+    color: #3f493d;
+    font-size: 11px;
+    line-height: 1.45;
+    text-overflow: ellipsis;
+  }
+
+  .tourist-home-feature-time {
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  .tourist-home-feature-duration {
+    border: 0 !important;
+    background: transparent !important;
   }
 
   .tourist-home-feature-link {
@@ -13476,4 +13537,106 @@
   .tourist-font-options > button {
     padding: 9px 5px;
   }
+}
+
+/* Keep visitor listing cards at the same scale as product cards. */
+.tourist-artisans-grid,
+.tourist-villages-grid,
+.tourist-traditional-grid,
+.tourist-activities-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.tourist-artisan-card-image,
+.tourist-village-card-image,
+.tourist-traditional-card-image,
+.tourist-activity-list-image {
+  height: 186px;
+}
+
+.tourist-artisan-card-body,
+.tourist-village-card-body,
+.tourist-traditional-card-body,
+.tourist-activity-list-body {
+  min-height: 120px;
+  padding: 12px 13px 13px;
+}
+
+.tourist-artisan-card-name,
+.tourist-village-card-title,
+.tourist-traditional-card-title,
+.tourist-activity-list-title {
+  font-size: 15px;
+}
+
+@media (max-width: 1080px) {
+  .tourist-artisan-card-image,
+  .tourist-village-card-image,
+  .tourist-traditional-card-image,
+  .tourist-activity-list-image {
+    height: 160px;
+  }
+}
+
+@media (max-width: 800px) {
+  .tourist-artisans-grid,
+  .tourist-villages-grid,
+  .tourist-traditional-grid,
+  .tourist-activities-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+}
+
+@media (max-width: 540px) {
+  .tourist-artisan-card-image,
+  .tourist-village-card-image,
+  .tourist-traditional-card-image,
+  .tourist-activity-list-image {
+    height: 128px;
+  }
+
+  .tourist-artisan-card-body,
+  .tourist-village-card-body,
+  .tourist-traditional-card-body,
+  .tourist-activity-list-body {
+    min-height: 110px;
+    padding: 9px;
+  }
+
+  .tourist-village-card,
+  .tourist-traditional-card {
+    display: block;
+  }
+}
+
+/* Buttons with a green leaf background always use white text. */
+.tourist-page :is(
+  .tourist-hero-search > button,
+  .search-filter-bar__toggle,
+  .culture-search__submit,
+  .tourist-activity-booking-submit,
+  .tourist-product-cart-button,
+  .tourist-artisan-contact-submit,
+  .tourist-settings-save,
+  .tourist-products-empty button,
+  .tourist-culture-categories button.active,
+  .tourist-culture-pagination button.active,
+  .tourist-activities-pagination button.active,
+  .tourist-artisans-pagination button.active,
+  .tourist-villages-pagination button.active,
+  .tourist-traditional-pagination button.active,
+  .tourist-village-tabs button.active
+) {
+  color: #fff !important;
+}
+
+.tourist-page :is(
+  .tourist-village-detail-actions > button,
+  .tourist-village-detail-actions > a,
+  .tourist-product-detail-link,
+  .tourist-culture-category-read
+):hover {
+  color: #fff !important;
 }

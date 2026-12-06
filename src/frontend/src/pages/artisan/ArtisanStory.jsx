@@ -4,10 +4,29 @@ import artisanStoryService from "../../services/artisanStoryService";
 import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
 
 const categories = [
-  { value: "cau_chuyen", icon: "📜", title: "Câu chuyện nghệ nhân" },
-  { value: "ky_thuat", icon: "⚒", title: "Kỹ thuật truyền đời" },
-  { value: "phong_tuc", icon: "🏯", title: "Phong tục" },
+  { value: "cau_chuyen_nghe", icon: "📜", title: "Câu chuyện và nghề truyền thống" },
+  { value: "gia_tri_van_hoa", icon: "🌿", title: "Giá trị văn hóa" },
+  { value: "hanh_trinh_nghe_nhan", icon: "🧵", title: "Hành trình nghệ nhân" },
+  { value: "quy_trinh_ky_thuat", icon: "⚒", title: "Quy trình và kỹ thuật làm nghề" },
+  { value: "phong_tuc_le_hoi", icon: "🏯", title: "Phong tục và Lễ hội" },
+  { value: "khac", icon: "✨", title: "Khác" },
 ];
+
+const defaultCategory = "cau_chuyen_nghe";
+const legacyCategoryMap = {
+  cau_chuyen: "cau_chuyen_nghe",
+  kien_thuc: "gia_tri_van_hoa",
+  lich_su_nghe: "hanh_trinh_nghe_nhan",
+  ky_thuat: "quy_trinh_ky_thuat",
+  ky_thuat_truyen_doi: "quy_trinh_ky_thuat",
+  ky_uc_tho_gom: "cau_chuyen_nghe",
+  phong_tuc: "phong_tuc_le_hoi",
+};
+
+function normalizeCategory(value) {
+  const mappedValue = legacyCategoryMap[value] || value;
+  return categories.some((item) => item.value === mappedValue) ? mappedValue : defaultCategory;
+}
 
 function getYouTubeId(value) {
   if (!value) return null;
@@ -29,7 +48,7 @@ export default function ArtisanStory() {
   const [stories, setStories] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("cau_chuyen");
+  const [category, setCategory] = useState(defaultCategory);
   const [content, setContent] = useState("");
   const [summary, setSummary] = useState("");
   const [videoLink, setVideoLink] = useState("");
@@ -72,7 +91,7 @@ export default function ArtisanStory() {
   function resetEditor() {
     setEditingId(null);
     setTitle("");
-    setCategory("cau_chuyen");
+    setCategory(defaultCategory);
     setContent("");
     setSummary("");
     setVideoLink("");
@@ -92,13 +111,7 @@ export default function ArtisanStory() {
       setExistingMedia(detail.media || []);
       setImageFiles([]);
       setVideoFile(null);
-      const reverseCategory = {
-        khac: "lich_su_nghe",
-        ky_thuat: "ky_thuat_truyen_doi",
-        cau_chuyen: "ky_uc_tho_gom",
-        phong_tuc: "phong_tuc",
-      };
-      setCategory(reverseCategory[detail.loai_nd] || "cau_chuyen");
+      setCategory(normalizeCategory(detail.loai_nd));
       const savedVideo = (detail.media || []).find((item) => item.type === "video");
       setVideoLink(savedVideo && getYouTubeId(savedVideo.url) ? savedVideo.url : "");
       window.scrollTo({ top: 0, behavior: "smooth" });

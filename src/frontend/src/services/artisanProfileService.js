@@ -93,8 +93,8 @@ const artisanProfileService = {
     return request("/media", { method: "POST", body, isFormData: true });
   },
   getAdminArtisans: () => adminRequest("/artisans"),
-  updateVerificationStatus(id, status) {
-    return adminRequest(`/artisans/${id}/status`, { method: "PUT", body: { status } });
+  updateVerificationStatus(id, status, reason = "") {
+    return adminRequest(`/artisans/${id}/status`, { method: "PUT", body: { status, reason } });
   },
 };
 

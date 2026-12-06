@@ -1,6 +1,7 @@
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/database");
+const { createNotification } = require("../services/notificationService");
 
 const allowedLoginRoles = {
   visitor: ["du_khach"],
@@ -77,7 +78,14 @@ const authController = {
            ORDER BY ten_nghe`
         );
 
-      return res.status(200).json({ success: true, data: result.rows });
+      const hasOtherCraft = result.rows.some(
+        (craft) => typeof craft.name === "string" && craft.name.trim().toLowerCase() === "khác"
+      );
+      const crafts = hasOtherCraft
+        ? result.rows
+        : [...result.rows, { id: "other", name: "Khác" }];
+
+      return res.status(200).json({ success: true, data: crafts });
     } catch (error) {
       return next(error);
     }
@@ -86,11 +94,11 @@ const authController = {
   async register(req, res, next) {
     const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
-    const phone = typeof req.body.phone === "string" ? req.body.phone.trim() : "";
-    const phoneDigits = phone.replace(/\D/g, "");
+    const rawPhone = typeof req.body.phone === "string" ? req.body.phone.trim() : "";
+    const phone = rawPhone.replace(/[^\d+]/g, "");
     const { password } = req.body;
 
-    if (!name || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return res.status(400).json({ success: false, message: "Vui lòng nhập họ tên và email hợp lệ." });
     }
 
@@ -98,7 +106,7 @@ const authController = {
       return res.status(400).json({ success: false, message: "Mật khẩu phải có ít nhất 6 ký tự và không vượt quá 72 byte." });
     }
 
-    if (phoneDigits.length < 8 || phoneDigits.length > 15 || phone.length > 30) {
+    if (phone.length < 9 || phone.length > 15 || !/^\+?\d{8,14}$/.test(phone)) {
       return res.status(400).json({ success: false, message: "Vui lòng nhập số điện thoại hợp lệ." });
     }
 
@@ -106,13 +114,18 @@ const authController = {
       return next(new Error("JWT_SECRET chưa được cấu hình."));
     }
 
+    let client;
+    let transactionStarted = false;
     try {
       const passwordHash = await bcrypt.hash(password, 12);
-      const tableName = await resolveAccountTable();
+      client = await pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+      const tableName = await resolveAccountTable(client);
       const isLegacyTable = tableName === "accounts";
 
       const result = isLegacyTable
-        ? await pool.query(
+        ? await client.query(
           `INSERT INTO accounts (full_name, email, password_hash, phone_number, role)
            VALUES ($1, $2, $3, $4, 'du_khach')
            RETURNING account_id AS ma_tai_khoan, full_name AS ho_ten, email, phone_number AS so_dien_thoai,
@@ -120,13 +133,25 @@ const authController = {
                      upper(role) AS vai_tro`,
           [name, email, passwordHash, phone]
         )
-        : await pool.query(
+        : await client.query(
           `INSERT INTO tai_khoan (ho_ten, email, mat_khau_hash, sdt, vai_tro)
            VALUES ($1, $2, $3, $4, 'du_khach')
-           RETURNING ma_tk AS ma_tai_khoan, ho_ten, email, sdt AS so_dien_thoai, anh_dai_dien,
+           RETURNING ma_tk AS ma_tai_khoan, ho_ten, email, sdt AS so_dien_thoai,
                      upper(vai_tro) AS vai_tro`,
           [name, email, passwordHash, phone]
         );
+
+      // Lưu thông báo cùng giao dịch để đăng ký thành công luôn đi kèm thông báo cho Admin.
+      await createNotification(client, {
+        recipientRole: "quan_tri",
+        type: "du_khach_dang_ky",
+        title: "Du khách mới đăng ký",
+        message: `${result.rows[0].ho_ten} vừa đăng ký tài khoản du khách.`,
+        href: "/admin/accounts",
+        entityId: result.rows[0].ma_tai_khoan,
+      });
+      await client.query("COMMIT");
+      transactionStarted = false;
 
       return res.status(201).json({
         success: true,
@@ -134,11 +159,21 @@ const authController = {
         data: createSession(result.rows[0]),
       });
     } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK").catch((rollbackError) => {
+          console.error("Không thể hoàn tác đăng ký du khách:", rollbackError);
+        });
+      }
       if (error.code === "23505") {
         return res.status(409).json({ success: false, message: "Email này đã được đăng ký." });
       }
+      if (error.code === "23514") {
+        return res.status(400).json({ success: false, message: "Thông tin đăng ký không hợp lệ. Vui lòng kiểm tra lại số điện thoại." });
+      }
 
       return next(error);
+    } finally {
+      if (client) client.release();
     }
   },
 
@@ -151,6 +186,7 @@ const authController = {
     const craftId = typeof req.body.craftId === "string" || typeof req.body.craftId === "number"
       ? String(req.body.craftId)
       : "";
+    const isOtherCraft = craftId === "other";
 
     if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
       return res.status(400).json({ success: false, message: "Vui lòng nhập họ tên và email hợp lệ." });
@@ -161,7 +197,7 @@ const authController = {
     if (phone.length < 9 || phone.length > 15 || !/^\+?\d{8,14}$/.test(phone)) {
       return res.status(400).json({ success: false, message: "Vui lòng nhập số điện thoại hợp lệ." });
     }
-    if (!/^[1-9]\d*$/.test(craftId) || !Number.isSafeInteger(Number(craftId))) {
+    if (!isOtherCraft && (!/^[1-9]\d*$/.test(craftId) || !Number.isSafeInteger(Number(craftId)))) {
       return res.status(400).json({ success: false, message: "Vui lòng chọn nghề truyền thống hợp lệ." });
     }
     if (!process.env.JWT_SECRET) {
@@ -178,15 +214,30 @@ const authController = {
 
       const tableName = await resolveAccountTable(client);
       const isLegacyTable = tableName === "accounts";
-      const craftResult = isLegacyTable
-        ? await client.query("SELECT craft_id FROM traditional_crafts WHERE craft_id = $1", [craftId])
-        : await client.query("SELECT ma_nghe FROM nghe_truyen_thong WHERE ma_nghe = $1", [craftId]);
+      const craftResult = isOtherCraft
+        ? isLegacyTable
+          ? await client.query(
+            `INSERT INTO traditional_crafts (craft_name)
+             VALUES ('Khác')
+             ON CONFLICT (craft_name) DO UPDATE SET craft_name = EXCLUDED.craft_name
+             RETURNING craft_id`
+          )
+          : await client.query(
+            `INSERT INTO nghe_truyen_thong (ten_nghe)
+             VALUES ('Khác')
+             ON CONFLICT (ten_nghe) DO UPDATE SET ten_nghe = EXCLUDED.ten_nghe
+             RETURNING ma_nghe`
+          )
+        : isLegacyTable
+          ? await client.query("SELECT craft_id FROM traditional_crafts WHERE craft_id = $1", [craftId])
+          : await client.query("SELECT ma_nghe FROM nghe_truyen_thong WHERE ma_nghe = $1", [craftId]);
 
       if (!craftResult.rowCount) {
         await client.query("ROLLBACK");
         transactionStarted = false;
         return res.status(400).json({ success: false, message: "Nghề truyền thống đã chọn không còn tồn tại." });
       }
+      const selectedCraftId = craftResult.rows[0].craft_id ?? craftResult.rows[0].ma_nghe;
 
       const accountResult = isLegacyTable
         ? await client.query(
@@ -201,7 +252,7 @@ const authController = {
           `INSERT INTO tai_khoan (ho_ten, email, mat_khau_hash, sdt, vai_tro)
            VALUES ($1, $2, $3, $4, 'nghe_nhan')
            RETURNING ma_tk AS ma_tai_khoan, ho_ten, email, sdt AS so_dien_thoai,
-                     anh_dai_dien, upper(vai_tro) AS vai_tro`,
+                     upper(vai_tro) AS vai_tro`,
           [name, email, passwordHash, phone]
         );
       const artisanId = accountResult.rows[0].ma_tai_khoan;
@@ -210,16 +261,25 @@ const authController = {
         await client.query("INSERT INTO artisans (artisan_id) VALUES ($1)", [artisanId]);
         await client.query(
           "INSERT INTO artisan_crafts (artisan_id, craft_id) VALUES ($1, $2)",
-          [artisanId, craftId]
+          [artisanId, selectedCraftId]
         );
       } else {
         await client.query("INSERT INTO nghe_nhan (ma_nn) VALUES ($1)", [artisanId]);
         await client.query(
           "INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe) VALUES ($1, $2)",
-          [artisanId, craftId]
+          [artisanId, selectedCraftId]
         );
       }
 
+      // Cùng giao dịch với tài khoản và hồ sơ nghệ nhân để tránh thiếu thông báo khi đăng ký.
+      await createNotification(client, {
+        recipientRole: "quan_tri",
+        type: "nghe_nhan_dang_ky",
+        title: "Nghệ nhân mới đăng ký",
+        message: `${accountResult.rows[0].ho_ten} vừa đăng ký tài khoản nghệ nhân.`,
+        href: "/admin/artisans",
+        entityId: artisanId,
+      });
       await client.query("COMMIT");
       transactionStarted = false;
       return res.status(201).json({
@@ -239,6 +299,79 @@ const authController = {
       return next(error);
     } finally {
       if (client) client.release();
+    }
+  },
+
+  async listForAdmin(req, res, next) {
+    try {
+      const tableName = await resolveAccountTable();
+      const result = tableName === "accounts"
+        ? await pool.query(
+          `SELECT a.account_id AS id, a.full_name AS ho_ten, a.email,
+                  a.phone_number AS sdt, a.avatar_url AS anh_dai_dien,
+                  lower(a.role) AS vai_tro, lower(a.account_status) AS trang_thai,
+                  coalesce(to_jsonb(a)->>'created_at', to_jsonb(a)->>'createdAt') AS ngay_tao
+           FROM accounts a
+           ORDER BY a.account_id DESC`
+        )
+        : await pool.query(
+          `SELECT tk.ma_tk AS id, tk.ho_ten, tk.email, tk.sdt,
+                  avatar.duong_dan_tep AS anh_dai_dien,
+                  lower(tk.vai_tro) AS vai_tro, lower(tk.trang_thai_tk) AS trang_thai,
+                  tk.ngay_tao
+           FROM tai_khoan tk
+           LEFT JOIN da_phuong_tien avatar ON avatar.ma_pt = tk.ma_pt_anh_dai_dien
+           ORDER BY tk.ngay_tao DESC, tk.ma_tk DESC`
+        );
+
+      return res.status(200).json({ success: true, data: result.rows });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
+  async updateAdminAccountStatus(req, res, next) {
+    if (!/^[1-9]\d*$/.test(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Mã tài khoản không hợp lệ." });
+    }
+
+    const status = req.body?.status;
+    if (!["hoat_dong", "bi_khoa"].includes(status)) {
+      return res.status(400).json({ success: false, message: "Trạng thái tài khoản không hợp lệ." });
+    }
+    if (Number(req.params.id) === Number(req.user.id) && status === "bi_khoa") {
+      return res.status(400).json({ success: false, message: "Không thể tự khóa tài khoản quản trị đang đăng nhập." });
+    }
+
+    try {
+      const tableName = await resolveAccountTable();
+      const result = tableName === "accounts"
+        ? await pool.query(
+          `UPDATE accounts
+           SET account_status = $1
+           WHERE account_id = $2
+           RETURNING lower(account_status) AS trang_thai`,
+          [status, req.params.id]
+        )
+        : await pool.query(
+          `UPDATE tai_khoan
+           SET trang_thai_tk = $1
+           WHERE ma_tk = $2
+           RETURNING lower(trang_thai_tk) AS trang_thai`,
+          [status, req.params.id]
+        );
+
+      if (!result.rowCount) {
+        return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Đã cập nhật trạng thái tài khoản.",
+        data: { status: result.rows[0].trang_thai },
+      });
+    } catch (error) {
+      return next(error);
     }
   },
 
@@ -284,21 +417,25 @@ const authController = {
           )
         : isEmail
           ? await pool.query(
-            `SELECT ma_tk AS ma_tai_khoan, ho_ten, email, sdt AS so_dien_thoai, anh_dai_dien,
-                    mat_khau_hash AS mat_khau, lower(vai_tro) AS vai_tro,
-                    lower(trang_thai_tk) AS trang_thai
-             FROM tai_khoan
-             WHERE lower(email) = lower($1) AND lower(vai_tro) = ANY($2)
+            `SELECT tk.ma_tk AS ma_tai_khoan, tk.ho_ten, tk.email,
+                    tk.sdt AS so_dien_thoai, pt.duong_dan_tep AS anh_dai_dien,
+                    tk.mat_khau_hash AS mat_khau, lower(tk.vai_tro) AS vai_tro,
+                    lower(tk.trang_thai_tk) AS trang_thai
+             FROM tai_khoan tk
+             LEFT JOIN da_phuong_tien pt ON pt.ma_pt = tk.ma_pt_anh_dai_dien
+             WHERE lower(tk.email) = lower($1) AND lower(tk.vai_tro) = ANY($2)
              LIMIT 1`,
             [identifier, roleFilter]
           )
           : await pool.query(
-            `SELECT ma_tk AS ma_tai_khoan, ho_ten, email, sdt AS so_dien_thoai, anh_dai_dien,
-                    mat_khau_hash AS mat_khau, lower(vai_tro) AS vai_tro,
-                    lower(trang_thai_tk) AS trang_thai
-             FROM tai_khoan
-             WHERE regexp_replace(coalesce(sdt, ''), '\\D', '', 'g') = $1
-               AND lower(vai_tro) = ANY($2)
+            `SELECT tk.ma_tk AS ma_tai_khoan, tk.ho_ten, tk.email,
+                    tk.sdt AS so_dien_thoai, pt.duong_dan_tep AS anh_dai_dien,
+                    tk.mat_khau_hash AS mat_khau, lower(tk.vai_tro) AS vai_tro,
+                    lower(tk.trang_thai_tk) AS trang_thai
+             FROM tai_khoan tk
+             LEFT JOIN da_phuong_tien pt ON pt.ma_pt = tk.ma_pt_anh_dai_dien
+             WHERE regexp_replace(coalesce(tk.sdt, ''), '\\D', '', 'g') = $1
+               AND lower(tk.vai_tro) = ANY($2)
              LIMIT 1`,
             [identifier.replace(/\D/g, ""), roleFilter]
           );

@@ -10,21 +10,22 @@ import {
   MapPin,
   Search,
   UserRound,
+  Clock3,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
 
 const heroSlides = [
-  {
-    image: "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=2000&q=90",
-    alt: "Nghệ nhân đang chế tác sản phẩm gốm thủ công",
+
+    {
+      image: "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=2000&q=90",    alt: "Nghệ nhân đang chế tác sản phẩm gốm thủ công",
     eyebrow: "HÀNH TRÌNH DI SẢN VIỆT",
-    titleLead: "Chào mừng bạn đến với",
-    titleEmphasis: "Tinh Hoa Việt!",
+    title: "Chào mừng bạn đến với Tinh Hoa Việt!",
     description: "Tiếp tục hành trình khám phá những làng nghề, nghệ nhân và giá trị văn hóa truyền thống Việt Nam.",
-    action: "Khám phá nghệ nhân",
+    action: "Khám phá ngay",
     to: "/tourist/artisans",
   },
+
   {
     image: "https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=2000&q=90",
     alt: "Nghệ nhân đang chế tác sản phẩm gốm thủ công",
@@ -73,8 +74,21 @@ function HomeFeatureSection({ id, title, eyebrow, items, kind, link }) {
                 <div className="tourist-home-feature-copy">
                   {subtitle && <small>{subtitle}</small>}
                   <h3>{itemTitle}</h3>
-                  {item.place && <p><MapPin size={14} /> {item.place}</p>}
-                  {item.schedule && <p>{item.schedule} · {item.duration}</p>}
+                  {item.place && (
+                    <p className="tourist-home-feature-info tourist-home-feature-place">
+                      <MapPin size={15} /> <span><small>Địa điểm</small><strong>{item.place}</strong></span>
+                    </p>
+                  )}
+                  {item.schedule && kind === "activities" && (
+                    <p className="tourist-home-feature-info tourist-home-feature-time">
+                      <CalendarDays size={15} /> <span><small>Thời gian</small><strong>{item.schedule}</strong></span>
+                    </p>
+                  )}
+                  {item.duration && kind === "activities" && (
+                    <p className="tourist-home-feature-info tourist-home-feature-duration">
+                      <Clock3 size={15} /> <span><small>Thời lượng</small><strong>{item.duration}</strong></span>
+                    </p>
+                  )}
                   {item.description && <p className="tourist-home-feature-description">{item.description}</p>}
                   <span className="tourist-home-feature-link">Khám phá <ArrowRight size={14} /></span>
                 </div>

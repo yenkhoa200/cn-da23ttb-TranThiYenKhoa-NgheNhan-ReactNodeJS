@@ -383,6 +383,7 @@ export function ArtisanListing({
 
                 {/* Bộ lọc theo nghề truyền thống */}
                 <label
+                  title={craft}
                   className={
                     craft !== "Nghề truyền thống"
                       ? "has-selection"
@@ -395,6 +396,7 @@ export function ArtisanListing({
 
                   <select
                     aria-label="Lọc theo nghề truyền thống"
+                    title={craft}
                     value={craft}
                     onChange={(event) => setCraft(event.target.value)}
                   >
@@ -413,6 +415,7 @@ export function ArtisanListing({
 
                 {/* Bộ lọc theo địa phương */}
                 <label
+                  title={place}
                   className={
                     place !== "Địa phương"
                       ? "has-selection"
@@ -427,6 +430,7 @@ export function ArtisanListing({
 
                   <select
                     aria-label="Lọc theo địa phương"
+                    title={place}
                     value={place}
                     onChange={(event) => setPlace(event.target.value)}
                   >
@@ -445,6 +449,7 @@ export function ArtisanListing({
 
                 {/* Bộ lọc sắp xếp danh sách nghệ nhân */}
                 <label
+                  title={sort}
                   className={
                     sort !== "Sắp xếp"
                       ? "has-selection"
@@ -459,6 +464,7 @@ export function ArtisanListing({
 
                   <select
                     aria-label="Sắp xếp nghệ nhân"
+                    title={sort}
                     value={sort}
                     onChange={(event) => setSort(event.target.value)}
                   >

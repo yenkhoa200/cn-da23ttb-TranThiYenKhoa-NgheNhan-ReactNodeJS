@@ -10,6 +10,8 @@ const requireAdmin = require("../middlewares/requireAdmin");
 const { uploadProductMedia } = require("../middlewares/productMediaUpload");
 
 router.get("/admin", requireAdmin, productController.listForAdmin);
+router.patch("/admin/:id/status", requireAdmin, productController.updateAdminVisibility);
+router.post("/admin/:id/warning", requireAdmin, productController.warnProductArtisan);
 router.get("/mine", requireArtisan, productController.listMine);
 // Lấy các URL tư liệu của một sản phẩm.
 router.get("/:id/media", requireArtisan, productMediaController.ensureOwnsProduct, productMediaController.getByProduct);

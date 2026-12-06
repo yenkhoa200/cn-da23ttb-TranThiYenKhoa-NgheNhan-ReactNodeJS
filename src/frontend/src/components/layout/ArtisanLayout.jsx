@@ -24,6 +24,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import logo from "../../assets/icons/logo_v1.png";
 import ArtisanToastProvider from "../common/ArtisanToastProvider.jsx";
 import { ROUTES } from "../../routes/path.js";
+import notificationService from "../../services/notificationService.js";
 import "../../styles/ArtisanLayout.css";
 /*Chế độ cho chức năng cài đặt */
 const settingsStorageKey = "artisan-ui-settings";
@@ -88,6 +89,9 @@ export default function ArtisanLayout() {
   const [draftSettings, setDraftSettings] = useState(settings);
   const [settingsError, setSettingsError] = useState("");
   const [authUser, setAuthUser] = useState(readStoredUser);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationError, setNotificationError] = useState("");
   const dateParts = new Intl.DateTimeFormat("vi-VN", {
     day: "numeric",
     month: "numeric",
@@ -124,6 +128,33 @@ export default function ArtisanLayout() {
     window.addEventListener("auth-user-updated", syncUser);
     return () => window.removeEventListener("auth-user-updated", syncUser);
   }, []);
+
+  // Tải hộp thư riêng của nghệ nhân hiện đăng nhập và làm mới định kỳ.
+  useEffect(() => {
+    if (!authUser?.id) {
+      return undefined;
+    }
+
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const items = await notificationService.getArtisanNotifications();
+        if (active) {
+          setNotifications(items);
+          setNotificationError("");
+        }
+      } catch (error) {
+        if (active) setNotificationError(error.message);
+      }
+    };
+
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [authUser?.id]);
 
   useEffect(() => {
     if (!isUserMenuOpen) return undefined;
@@ -173,8 +204,27 @@ export default function ArtisanLayout() {
     window.localStorage.removeItem("auth-token");
     window.localStorage.removeItem("auth-user");
     setAuthUser(null);
+    setNotifications([]);
+    setNotificationOpen(false);
     setIsUserMenuOpen(false);
     navigate(ROUTES.ARTISAN_LOGIN, { replace: true });
+  };
+
+  const unreadNotificationCount = notifications.filter((notification) => !notification.isRead).length;
+  const toggleNotifications = async () => {
+    const isOpening = !notificationOpen;
+    setNotificationOpen(isOpening);
+    if (!isOpening) return;
+
+    setNotificationError("");
+    try {
+      const currentNotifications = await notificationService.getArtisanNotifications();
+      setNotifications(currentNotifications);
+      await notificationService.markAllArtisanRead();
+      setNotifications(currentNotifications.map((notification) => ({ ...notification, isRead: true })));
+    } catch (error) {
+      setNotificationError(error.message);
+    }
   };
 
   return (
@@ -287,10 +337,45 @@ export default function ArtisanLayout() {
                   <span>{currentDate}</span>
                 </div>
               )}
-              <button className="artisan-notification" type="button" aria-label="Thông báo, 3 thông báo mới">
-                <Bell size={17} />
-                <span className="artisan-notification-count">3</span>
-              </button>
+              <div className="artisan-notification-wrap">
+                <button
+                  className="artisan-notification"
+                  type="button"
+                  aria-label={`Thông báo${unreadNotificationCount ? `, ${unreadNotificationCount} chưa đọc` : ""}`}
+                  aria-expanded={notificationOpen}
+                  onClick={toggleNotifications}
+                >
+                  <Bell size={17} />
+                  {unreadNotificationCount > 0 && (
+                    <span className="artisan-notification-count">
+                      {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                    </span>
+                  )}
+                </button>
+                {notificationOpen && (
+                  <section className="artisan-notification-panel" aria-label="Danh sách thông báo">
+                    <div className="artisan-notification-heading">
+                      <strong>Thông báo</strong>
+                      <span>{unreadNotificationCount} chưa đọc</span>
+                    </div>
+                    {notificationError && <p className="artisan-notification-error" role="alert">{notificationError}</p>}
+                    <div className="artisan-notification-list">
+                      {notifications.length ? notifications.map((notification) => (
+                        <NavLink
+                          className={`artisan-notification-item${notification.isRead ? "" : " unread"}`}
+                          key={notification.id}
+                          to={notification.href || ROUTES.ARTISAN_PROFILE}
+                          onClick={() => setNotificationOpen(false)}
+                        >
+                          <strong>{notification.title}</strong>
+                          <span>{notification.message}</span>
+                          <small>{new Date(notification.createdAt).toLocaleString("vi-VN")}</small>
+                        </NavLink>
+                      )) : !notificationError && <p className="artisan-notification-empty">Chưa có thông báo mới.</p>}
+                    </div>
+                  </section>
+                )}
+              </div>
               <div className="artisan-user-menu-wrap" ref={userMenuRef}>
                 <button
                   className="artisan-user-menu"
