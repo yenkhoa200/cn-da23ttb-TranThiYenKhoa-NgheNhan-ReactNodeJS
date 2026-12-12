@@ -8,10 +8,13 @@ const Product = {
                 SELECT avatar.duong_dan_tep
                 FROM da_phuong_tien avatar
                 WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                  AND ($1::boolean = false OR avatar.trang_thai_hien_thi)
               ), (
                 SELECT pt.duong_dan_tep
                 FROM da_phuong_tien pt
-                WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                WHERE pt.ma_nn = tk.ma_tk
+                  AND pt.loai_tu_lieu = 'hinh_anh'
+                  AND ($1::boolean = false OR pt.trang_thai_hien_thi)
                 ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
                 LIMIT 1
               )) AS artisan_image,
@@ -28,7 +31,9 @@ const Product = {
                   'url', pt.duong_dan_tep,
                   'caption', pt.chu_thich
                 ) ORDER BY pt.ngay_tai_len, pt.ma_pt)
-                FROM da_phuong_tien pt WHERE pt.ma_sp = sp.ma_sp
+                FROM da_phuong_tien pt
+                WHERE pt.ma_sp = sp.ma_sp
+                  AND ($1::boolean = false OR pt.trang_thai_hien_thi)
               ), '[]'::json) AS media
        FROM san_pham sp
        JOIN tai_khoan tk ON tk.ma_tk = sp.ma_nn
@@ -53,10 +58,13 @@ const Product = {
                 SELECT avatar.duong_dan_tep
                 FROM da_phuong_tien avatar
                 WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                  AND ($2::boolean = false OR avatar.trang_thai_hien_thi)
               ), (
                 SELECT pt.duong_dan_tep
                 FROM da_phuong_tien pt
-                WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                WHERE pt.ma_nn = tk.ma_tk
+                  AND pt.loai_tu_lieu = 'hinh_anh'
+                  AND ($2::boolean = false OR pt.trang_thai_hien_thi)
                 ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
                 LIMIT 1
               )) AS artisan_image,
@@ -73,7 +81,9 @@ const Product = {
                   'url', pt.duong_dan_tep,
                   'caption', pt.chu_thich
                 ) ORDER BY pt.ngay_tai_len, pt.ma_pt)
-                FROM da_phuong_tien pt WHERE pt.ma_sp = sp.ma_sp
+                FROM da_phuong_tien pt
+                WHERE pt.ma_sp = sp.ma_sp
+                  AND ($2::boolean = false OR pt.trang_thai_hien_thi)
               ), '[]'::json) AS media
        FROM san_pham sp
        JOIN tai_khoan tk ON tk.ma_tk = sp.ma_nn

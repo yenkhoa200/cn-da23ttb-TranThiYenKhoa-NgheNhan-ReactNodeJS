@@ -1,7 +1,9 @@
 import "../../App.css";
 import logoImg from "../../assets/icons/logo_v1.png";
+import { Leaf, LogIn, UserRoundPlus } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import HorizontalCarousel from "../../components/common/HorizontalCarousel.jsx";
 import { ROUTES } from "../../routes/path.js";
 import productService from "../../services/productService.js";
 import artisanExperienceService from "../../services/artisanExperienceService.js";
@@ -152,7 +154,7 @@ function SectionHeading({ eyebrow, title, description, link, linkTo }) {
   return (
     <div className="section-heading">
       <div>
-        <span className="eyebrow">{eyebrow}</span>
+        <span className="eyebrow"><Leaf size={14} aria-hidden="true" />{eyebrow}</span>
         <h2>{title}</h2>
         {description && <p>{description}</p>}
       </div>
@@ -182,9 +184,15 @@ function Header() {
         <a href="#activities">Hoạt động trải nghiệm</a>
       </nav>
 
-      <div className="header-actions">
-        <Link className="login-link" to={ROUTES.LOGIN}>Đăng nhập</Link>
-        <Link className="button button-small" to={ROUTES.REGISTER}>Đăng ký</Link>
+      <div className="header-actions public-auth-actions">
+        <Link className="public-auth-link public-auth-login" to={ROUTES.LOGIN} aria-label="Đăng nhập">
+          <LogIn size={20} aria-hidden="true" />
+          <span className="public-auth-tooltip" aria-hidden="true">Đăng nhập</span>
+        </Link>
+        <Link className="public-auth-link public-auth-register" to={ROUTES.REGISTER} aria-label="Đăng ký">
+          <UserRoundPlus size={20} aria-hidden="true" />
+          <span className="public-auth-tooltip" aria-hidden="true">Đăng ký</span>
+        </Link>
       </div>
     </header>
   );
@@ -194,19 +202,19 @@ function Header() {
 const heroSlides = [
   {
     image:
-      "https://images.unsplash.com/photo-1493106641515-6b5631de4bb9?auto=format&fit=crop&w=1600&q=85",
+      "https://dantra.vn/uploads/san-pham/2023_09/non-tay-ho.jpg",
     title: "Khám phá tinh hoa nghề Việt",
     description: "Kết nối cùng nghệ nhân, khám phá những câu chuyện và giá trị văn hóa được gìn giữ qua nhiều thế hệ.",
   },
   {
     image:
-      "https://images.unsplash.com/photo-1600166898405-da9535204843?auto=format&fit=crop&w=1600&q=85",
+      "https://mtg.1cdn.vn/2020/08/03/67/www-motthegioi-vn_bmfuz2fuicg0kq-.jpg",
     title: "Lưu giữ hồn nghề truyền thống",
     description: "Tìm hiểu những giá trị văn hóa được gìn giữ qua nhiều thế hệ.",
   },
   {
     image:
-      "https://images.unsplash.com/photo-1513364776144-60967b0f800f?auto=format&fit=crop&w=1600&q=85",
+      "https://image.sggp.org.vn/w1000/Uploaded/2026/fwcgmzsfdazs/2025_12_01/lang-det-my-nghiep-1383-736.jpg.webp",
     title: "Trải nghiệm văn hóa Việt",
     description: "Gặp gỡ nghệ nhân và tự tay khám phá tinh hoa làng nghề.",
   },
@@ -310,16 +318,16 @@ function CraftSection({ items }) {
   return (
     <section className="section section-green" id="crafts">
       <SectionHeading
-        eyebrow="✧ Miền di sản"
+        eyebrow="Miền di sản"
         title="Mỗi làng nghề, một miền văn hóa"
         description="Chạm lời kể của những nghệ nhân và khám phá bản sắc từng vùng đất."
         link="Xem tất cả"
         linkTo="/tourist/crafts"
       />
 
-      <div className="craft-grid">
+      <HorizontalCarousel trackClassName="craft-grid" label="Làng nghề">
         {visibleCrafts.map((craft) => (
-          <Link className="craft-card" to="/tourist/traditional-crafts" key={craft.title}>
+          <Link className="craft-card" to={craft.id ? `/tourist/traditional-craft/${craft.id}` : "/tourist/traditional-crafts"} key={craft.id || craft.title}>
             <img src={craft.image} alt={craft.title} loading="lazy" />
             <div className="craft-overlay" />
             <span className="image-tag">{craft.category}</span>
@@ -330,7 +338,7 @@ function CraftSection({ items }) {
             </div>
           </Link>
         ))}
-      </div>
+      </HorizontalCarousel>
     </section>
   );
 }
@@ -340,16 +348,16 @@ function ArtisanSection({ items }) {
   return (
     <section className="section" id="artisans">
       <SectionHeading
-        eyebrow="✧ Người gìn giữ tinh hoa"
+        eyebrow="Người gìn giữ tinh hoa"
         title="Những người gìn giữ tinh hoa nghề Việt"
         description="Đằng sau mỗi tác phẩm là một đôi tay khéo léo và một đời gắn bó với nghề."
         link="Xem tất cả"
         linkTo="/tourist/artisans"
       />
 
-      <div className="artisan-grid">
+      <HorizontalCarousel trackClassName="artisan-grid" label="Nghệ nhân">
         {visibleArtisans.map((artisan) => (
-          <article className="artisan-card" key={artisan.name}>
+          <article className="artisan-card" key={artisan.id || artisan.name}>
             <div className="artisan-image">
               <img src={artisan.image} alt={artisan.name} loading="lazy" />
               <span className="verified">✦ Nghệ nhân tiêu biểu</span>
@@ -372,11 +380,11 @@ function ArtisanSection({ items }) {
               <h3>{artisan.name}</h3>
               <p>{artisan.craft}</p>
               <span className="artisan-place">⌖ {artisan.place}</span>
-              <Link className="outline-button" to={`/tourist/artisan/${artisan.id}`}>Xem hồ sơ nghệ nhân ↗</Link>
+              <Link className="outline-button" to={artisan.id ? `/tourist/artisan/${artisan.id}` : "/tourist/artisans"}>Xem hồ sơ nghệ nhân ↗</Link>
             </div>
           </article>
         ))}
-      </div>
+      </HorizontalCarousel>
     </section>
   );
 }
@@ -386,16 +394,16 @@ function ProductSection({ items }) {
   return (
     <section className="section product-section" id="products">
       <SectionHeading
-        eyebrow="✧ Từ đôi tay đến đời sống"
+        eyebrow="Từ đôi tay đến đời sống"
         title="Mang một chút Tinh Hoa Việt về nhà"
         description="Những vật phẩm mộc mạc, chứa đựng sự tỉ mỉ và vẻ đẹp của chất liệu bản địa."
         link="Xem tất cả"
         linkTo="/tourist/products"
       />
 
-      <div className="product-grid">
+      <HorizontalCarousel trackClassName="product-grid" label="Sản phẩm">
         {visibleProducts.map((product) => (
-          <Link className="product-card" to={product.id ? `/tourist/product/${product.id}` : "/tourist/products"} key={product.title}>
+          <Link className="product-card" to={product.id ? `/tourist/product/${product.id}` : "/tourist/products"} key={product.id || product.title}>
             <img src={product.image} alt={product.title} loading="lazy" />
             <div className="product-info">
               <span>{product.category}</span>
@@ -404,7 +412,7 @@ function ProductSection({ items }) {
             </div>
           </Link>
         ))}
-      </div>
+      </HorizontalCarousel>
     </section>
   );
 }
@@ -414,16 +422,16 @@ function ActivitySection({ items }) {
   return (
     <section className="section section-tinted" id="activities">
       <SectionHeading
-        eyebrow="✧ Trải nghiệm sống cùng văn hóa"
+        eyebrow="Trải nghiệm sống cùng văn hóa"
         title="Workshop văn hóa & Trải nghiệm làng nghề sắp diễn ra"
         description="Tự tay khám phá tinh hoa nghề Việt, lưu giữ dấu ấn văn hóa truyền thống."
         link="Xem tất cả hoạt động"
         linkTo="/tourist/activities"
       />
 
-      <div className="activity-grid">
+      <HorizontalCarousel trackClassName="activity-grid" label="Hoạt động trải nghiệm">
         {visibleActivities.map((activity) => (
-          <article className="activity-card" key={activity.title}>
+          <article className="activity-card" key={activity.id || activity.title}>
             <div className="activity-image">
               <img src={activity.image} alt={activity.title} loading="lazy" />
               <span className="image-tag">✦ Trải nghiệm thực tế</span>
@@ -444,45 +452,37 @@ function ActivitySection({ items }) {
             </div>
           </article>
         ))}
-      </div>
+      </HorizontalCarousel>
     </section>
   );
 }
 
 function StorySection({ items }) {
   const visibleStories = items.length ? items : stories;
-  const [featuredStory, ...sideStories] = visibleStories;
 
   return (
     <section className="section stories-section" id="stories">
       <SectionHeading
-        eyebrow="✧ Lắng nghe di sản"
+        eyebrow="Lắng nghe di sản"
         title="Có những câu chuyện còn mãi"
         description="Những câu chuyện về đôi bàn tay, ký ức và tình yêu dành cho nghề."
         link="Đọc thêm câu chuyện"
         linkTo="/tourist/stories"
       />
 
-      <div className="story-layout">
-        <a className="story-feature" href="#stories">
-          <img src={featuredStory.image} alt={featuredStory.title} loading="lazy" />
-          <span className="story-tag">{featuredStory.tag}</span>
-          <h3>{featuredStory.title}</h3>
-          <p>{featuredStory.description || "Câu chuyện văn hóa được nghệ nhân gửi và công bố."}</p>
-          <span className="read-more">Đọc câu chuyện ↗</span>
-        </a>
-        <div className="story-side-list">
-          {sideStories.map((story) => (
-            <a className="story-side-card" href="#stories" key={story.title}>
+      <HorizontalCarousel trackClassName="story-grid" label="Câu chuyện văn hóa">
+        {visibleStories.map((story) => (
+          <Link className="story-card" to={story.id ? `/tourist/story/${story.id}` : "/tourist/stories"} key={story.id || story.title}>
             <img src={story.image} alt={story.title} loading="lazy" />
             <div className="story-content">
               <span className="story-tag">{story.tag}</span>
               <h3>{story.title}</h3>
+              <p>{story.description || "Câu chuyện văn hóa được nghệ nhân gửi và công bố."}</p>
+              <span className="read-more">Đọc câu chuyện <span>↗</span></span>
             </div>
-            </a>
-          ))}
-        </div>
-      </div>
+          </Link>
+        ))}
+      </HorizontalCarousel>
     </section>
   );
 }
@@ -581,6 +581,7 @@ export default function HomePage() {
 
       if (craftsResult.status === "fulfilled") {
         setLiveCrafts(craftsResult.value.map((craft) => ({
+          id: `traditional-craft-${craft.id}`,
           title: craft.name,
           category: craft.villages || "Nghề truyền thống",
           location: craft.description || craft.origin || "Nghề truyền thống Việt Nam",

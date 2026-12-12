@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   CalendarDays,
   Check,
   Clock3,
@@ -46,11 +47,11 @@ const itemRoute = (item) => {
   return `/tourist/${item.type === "Video" ? "video" : "image"}/${encodeURIComponent(item.title)}`;
 };
 
-function PageHeading({ title, description, backTo = ROUTES.TOURIST }) {
+function PageHeading({ title, description, backTo = ROUTES.TOURIST, homeRoute = ROUTES.TOURIST }) {
   return (
     <div className="tourist-view-heading">
       <div>
-        <div className="tourist-breadcrumb"><Link to={ROUTES.TOURIST}>Trang chủ</Link><span>›</span>{title}</div>
+        <div className="tourist-breadcrumb"><Link to={homeRoute}>Trang chủ</Link><span>›</span>{title}</div>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -93,7 +94,7 @@ function ResultsGrid({ items, favoriteIds, onFavorite, emptyText, variant }) {
   );
 }
 
-function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, searchType, onSearchType, mediaType, onMediaType, onOpenMedia }) {
+function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, searchType, onSearchType, mediaType, onMediaType, onOpenMedia, homeRoute = ROUTES.TOURIST }) {
   const [title, description] = viewTitles[view];
   const datasets = {
     artisans: data.artisans,
@@ -136,7 +137,7 @@ function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, sear
 
   return (
     <div className="tourist-view">
-      <PageHeading title={title} description={description} />
+      <PageHeading title={title} description={description} backTo={homeRoute} homeRoute={homeRoute} />
       {view === "search" && (
         <div className="tourist-search-view-box">
           <label className="tourist-search-box">
@@ -193,13 +194,13 @@ function ListingView({ view, data, favoriteIds, onFavorite, query, onQuery, sear
   );
 }
 
-function DetailView({ item, products, activities, artisans, crafts, stories, mediaItems, favoriteIds, onFavorite, onReview }) {
+function DetailView({ item, products, activities, artisans, crafts, stories, mediaItems, favoriteIds, onFavorite, onReview, homeRoute = ROUTES.TOURIST }) {
   const [selectedTab, setSelectedTab] = useState("");
   if (!item) {
-    return <div className="tourist-view"><PageHeading title="Không tìm thấy nội dung" description="Nội dung có thể đã bị gỡ hoặc đường dẫn không chính xác." /><Link className="tourist-primary-button" to={ROUTES.TOURIST}>Về trang chủ</Link></div>;
+    return <div className="tourist-view"><PageHeading title="Không tìm thấy nội dung" description="Nội dung có thể đã bị gỡ hoặc đường dẫn không chính xác." backTo={homeRoute} homeRoute={homeRoute} /><Link className="tourist-primary-button" to={homeRoute}>Về trang chủ</Link></div>;
   }
   if (item.id?.startsWith("activity-")) {
-    return <ActivityDetail item={item} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onReview} mediaItems={mediaItems} />;
+    return <ActivityDetail item={item} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onReview} mediaItems={mediaItems} homeRoute={homeRoute} />;
   }
   const artisan = Boolean(item.name);
   const activity = item.id?.startsWith("activity-");
@@ -280,7 +281,7 @@ function DetailView({ item, products, activities, artisans, crafts, stories, med
 
   return (
     <div className="tourist-view">
-      <div className="tourist-breadcrumb"><Link to={ROUTES.TOURIST}>Trang chủ</Link><span>›</span>{artisan ? "Nghệ nhân" : craft ? "Làng nghề" : activity ? "Hoạt động trải nghiệm" : "Văn hóa"}<span>›</span>{title}</div>
+      <div className="tourist-breadcrumb"><Link to={homeRoute}>Trang chủ</Link><span>›</span>{artisan ? "Nghệ nhân" : craft ? "Làng nghề" : activity ? "Hoạt động trải nghiệm" : "Văn hóa"}<span>›</span>{title}</div>
       <section className={`tourist-detail-layout ${artisan ? "tourist-artisan-detail" : ""}`}>
         <div className="tourist-detail-visual">
           <img src={item.image} alt={title} />
@@ -385,7 +386,8 @@ function craftDataImage(item) {
     : item.image;
 }
 
-function ProfileView({ profile, profileDraft, onDraftChange, onSave, onNavigate }) {
+function ProfileView({ profile, profileDraft, onDraftChange, onSave, onNavigate, canUploadAvatar, avatarUploading, onAvatarChange }) {
+  const avatarInputRef = useRef(null);
   const initials = (profile.name || "Du khách")
     .split(/\s+/)
     .filter(Boolean)
@@ -399,9 +401,38 @@ function ProfileView({ profile, profileDraft, onDraftChange, onSave, onNavigate 
       <PageHeading title="Thông tin cá nhân" description="Quản lý hồ sơ và các hoạt động khám phá của bạn." />
       <div className="tourist-profile-layout">
         <aside className="tourist-profile-sidebar">
-          <div className="tourist-profile-avatar">
-            {profile.avatarUrl ? <img src={profile.avatarUrl} alt={`Ảnh đại diện ${profile.name}`} /> : initials || <UserRound size={24} />}
+          <div className="tourist-profile-avatar-wrap">
+            <div className="tourist-profile-avatar">
+              {profile.avatarUrl ? <img src={profile.avatarUrl} alt={`Ảnh đại diện ${profile.name}`} /> : initials || <UserRound size={24} />}
+            </div>
+            {canUploadAvatar && (
+              <>
+                <input
+                  ref={avatarInputRef}
+                  className="tourist-profile-avatar-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) onAvatarChange(file);
+                    event.target.value = "";
+                  }}
+                  aria-label="Chọn ảnh đại diện"
+                />
+                <button
+                  className="tourist-profile-avatar-camera"
+                  type="button"
+                  aria-label="Đổi ảnh đại diện"
+                  title="Đổi ảnh đại diện"
+                  disabled={avatarUploading}
+                  onClick={() => avatarInputRef.current?.click()}
+                >
+                  <Camera size={18} />
+                </button>
+              </>
+            )}
           </div>
+          {avatarUploading && <small className="tourist-avatar-uploading" role="status">Đang tải ảnh...</small>}
           <strong>{profile.name}</strong>
           <span>Du khách · Thành viên từ 2025</span>
           <button type="button" className="active"><Check size={14} /> Thông tin cá nhân</button>
@@ -420,10 +451,10 @@ function ProfileView({ profile, profileDraft, onDraftChange, onSave, onNavigate 
   );
 }
 
-function ReviewsView({ reviews, rating, onRating, reviewText, onReviewText, onSubmit }) {
+function ReviewsView({ reviews, rating, onRating, reviewText, onReviewText, onSubmit, homeRoute = ROUTES.TOURIST }) {
   return (
     <div className="tourist-view">
-      <PageHeading title="Đánh giá & nhận xét" description="Chia sẻ cảm nhận về nội dung hoặc hoạt động trải nghiệm." />
+      <PageHeading title="Đánh giá & nhận xét" description="Chia sẻ cảm nhận về nội dung hoặc hoạt động trải nghiệm." backTo={homeRoute} homeRoute={homeRoute} />
       <div className="tourist-review-page-layout">
         <section className="tourist-review-write">
           <span className="tourist-eyebrow">Ý KIẾN CỦA BẠN</span>
@@ -452,7 +483,8 @@ function ReviewsView({ reviews, rating, onRating, reviewText, onReviewText, onSu
   );
 }
 
-export default function TouristViews({ view, data, favoriteIds, onFavorite, query, onQuery, searchType, onSearchType, mediaType, onMediaType, onOpenMedia, reviews, rating, onRating, reviewText, onReviewText, onSubmitReview, profile, profileDraft, onDraftChange, onSaveProfile, onNavigate, onNotice, onBooking }) {
+export default function TouristViews({ view, data, favoriteIds, onFavorite, query, onQuery, searchType, onSearchType, mediaType, onMediaType, onOpenMedia, reviews, rating, onRating, reviewText, onReviewText, onSubmitReview, profile, profileDraft, onDraftChange, onSaveProfile, onNavigate, onNotice, onBooking, isTourist, avatarUploading, onAvatarChange }) {
+  const homeRoute = isTourist ? ROUTES.TOURIST : ROUTES.HOME;
   if (view === "stories") {
     return <TouristCulturePage stories={data.stories} artisans={data.artisans} crafts={data.crafts} products={data.products} activities={data.activities} favoriteIds={favoriteIds} onFavorite={onFavorite} query={query} onQuery={onQuery} />;
   }
@@ -461,33 +493,33 @@ export default function TouristViews({ view, data, favoriteIds, onFavorite, quer
   }
   if (view === "product") {
     const product = data.products.find((item) => item.id === data.detailId);
-    return <TouristProductDetail product={product} products={data.products} crafts={data.crafts} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onNotice} />;
+    return <TouristProductDetail product={product} products={data.products} crafts={data.crafts} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onNotice} homeRoute={homeRoute} />;
   }
   if (view === "activity") {
     const activity = data.activities.find((item) => item.id === data.detailId);
-    if (activity) return <ActivityDetail item={activity} favoriteIds={favoriteIds} onFavorite={onFavorite} mediaItems={data.mediaItems} onBooking={onBooking} />;
+    if (activity) return <ActivityDetail item={activity} favoriteIds={favoriteIds} onFavorite={onFavorite} mediaItems={data.mediaItems} onBooking={onBooking} homeRoute={homeRoute} />;
   }
   if (view === "artisans") {
     return <ArtisanListing artisans={data.artisans} crafts={data.crafts} traditionalCrafts={data.traditionalCrafts} products={data.products} stories={data.stories} favoriteIds={favoriteIds} onFavorite={onFavorite} query={query} onQuery={onQuery} />;
   }
   if (view === "artisan") {
     const artisan = data.artisans.find((item) => item.id === data.detailId);
-    if (artisan) return <ArtisanDetail artisan={artisan} products={data.products} activities={data.activities} stories={data.stories} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onNotice} />;
+    if (artisan) return <ArtisanDetail artisan={artisan} products={data.products} activities={data.activities} stories={data.stories} favoriteIds={favoriteIds} onFavorite={onFavorite} onNotice={onNotice} homeRoute={homeRoute} />;
   }
   if (view === "activities") {
     return <ActivityListing activities={data.activities} favoriteIds={favoriteIds} onFavorite={onFavorite} query={query} onQuery={onQuery} />;
   }
   if (view === "profile") {
-    return <ProfileView profile={profile} profileDraft={profileDraft} onDraftChange={onDraftChange} onSave={onSaveProfile} onNavigate={onNavigate} />;
+    return <ProfileView profile={profile} profileDraft={profileDraft} onDraftChange={onDraftChange} onSave={onSaveProfile} onNavigate={onNavigate} canUploadAvatar={isTourist} avatarUploading={avatarUploading} onAvatarChange={onAvatarChange} />;
   }
   if (view === "reviews") {
-    return <ReviewsView reviews={reviews} rating={rating} onRating={onRating} reviewText={reviewText} onReviewText={onReviewText} onSubmit={onSubmitReview} />;
+    return <ReviewsView reviews={reviews} rating={rating} onRating={onRating} reviewText={reviewText} onReviewText={onReviewText} onSubmit={onSubmitReview} homeRoute={homeRoute} />;
   }
   if (["artisan", "craft", "product", "story", "activity", "image", "video"].includes(view)) {
     const item = [...data.allItems, ...data.mediaItems].find((candidate) =>
       candidate.id === data.detailId || candidate.title === decodeURIComponent(data.detailId || ""),
     );
-    return <DetailView item={item} products={data.products} activities={data.activities} artisans={data.artisans} crafts={data.crafts} stories={data.stories} mediaItems={data.mediaItems} favoriteIds={favoriteIds} onFavorite={onFavorite} onReview={onNotice} />;
+    return <DetailView item={item} products={data.products} activities={data.activities} artisans={data.artisans} crafts={data.crafts} stories={data.stories} mediaItems={data.mediaItems} favoriteIds={favoriteIds} onFavorite={onFavorite} onReview={onNotice} homeRoute={homeRoute} />;
   }
-  return <ListingView view={view} data={data} favoriteIds={favoriteIds} onFavorite={onFavorite} query={query} onQuery={onQuery} searchType={searchType} onSearchType={onSearchType} mediaType={mediaType} onMediaType={onMediaType} onOpenMedia={onOpenMedia} />;
+  return <ListingView view={view} data={data} favoriteIds={favoriteIds} onFavorite={onFavorite} query={query} onQuery={onQuery} searchType={searchType} onSearchType={onSearchType} mediaType={mediaType} onMediaType={onMediaType} onOpenMedia={onOpenMedia} homeRoute={homeRoute} />;
 }

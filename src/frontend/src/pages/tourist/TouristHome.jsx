@@ -8,6 +8,7 @@ import artisanExperienceService from "../../services/artisanExperienceService.js
 import { getProfileImageUrl } from "../../services/artisanProfileService.js";
 import experienceBookingService from "../../services/experienceBookingService.js";
 import touristContentService from "../../services/touristContentService.js";
+import touristProfileService from "../../services/touristProfileService.js";
 import TouristLayout from "../../components/layout/TouristLayout.jsx";
 import TouristLanding from "./TouristLanding.jsx";
 import TouristBookingHistory from "./TouristBookingHistory.jsx";
@@ -509,6 +510,7 @@ export default function TouristHome() {
   const [notice, setNotice] = useState("");
   const [profile, setProfile] = useState(() => getTouristProfile(authUser));
   const [profileDraft, setProfileDraft] = useState(profile);
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
   useEffect(() => {
     if (view !== "search") return;
@@ -600,6 +602,7 @@ export default function TouristHome() {
         artisan: item.artisan || "",
         artisanId: `artisan-${item.artisan_id}`,
         place: item.place,
+        province: item.province || "",
         duration: `${item.duration} phút`,
         durationHours: Number(item.duration) / 60,
         maxParticipants: item.max_participants,
@@ -622,7 +625,9 @@ export default function TouristHome() {
       id: `artisan-${item.id}`,
       name: item.name,
       craft: item.craft || "Nghề truyền thống",
+      crafts: item.crafts || [],
       place: item.place || "Đang cập nhật địa điểm",
+      provinces: item.provinces || [],
       rating: item.rating,
       reviews: Number(item.reviews || 0),
       years: item.years,
@@ -682,6 +687,7 @@ export default function TouristHome() {
     culturalValue: item.cultural_value || "",
     image: publicMediaUrl(item.image) || logoImg,
     villages: item.villages || "",
+    provinces: item.provinces || [],
     artisanCount: Number(item.artisan_count || 0),
     activityCount: Number(item.activity_count || 0),
   }));
@@ -881,6 +887,41 @@ export default function TouristHome() {
     showNotice("Thông tin cá nhân đã được cập nhật.");
   };
 
+  const changeAvatar = async (file) => {
+    if (!isTourist) {
+      showNotice("Vui lòng đăng nhập bằng tài khoản du khách để đổi ảnh đại diện.");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      showNotice("Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showNotice("Ảnh đại diện không được vượt quá 10 MB.");
+      return;
+    }
+
+    setAvatarUploading(true);
+    try {
+      const result = await touristProfileService.uploadAvatar(file);
+      if (!result?.avatarUrl) {
+        throw new Error("Máy chủ không trả về đường dẫn ảnh đại diện.");
+      }
+
+      const avatarUrl = publicMediaUrl(result.avatarUrl);
+      const updatedUser = { ...authUser, avatarUrl };
+      window.localStorage.setItem("auth-user", JSON.stringify(updatedUser));
+      setAuthUser(updatedUser);
+      setProfile((current) => ({ ...current, avatarUrl }));
+      setProfileDraft((current) => ({ ...current, avatarUrl }));
+      showNotice("Ảnh đại diện đã được cập nhật.");
+    } catch (error) {
+      showNotice(error.message || "Không thể cập nhật ảnh đại diện.");
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
+
   const submitActivityBooking = async (booking) => {
     if (!isTourist) {
       navigate(ROUTES.LOGIN, {
@@ -921,6 +962,7 @@ export default function TouristHome() {
 
   const goToView = (destination) => navigate(`/tourist/${destination}`);
   const activeView = view;
+  const homeRoute = isTourist ? ROUTES.TOURIST : ROUTES.HOME;
   const logout = () => {
     window.localStorage.removeItem("auth-token");
     window.localStorage.removeItem("auth-user");
@@ -959,6 +1001,8 @@ export default function TouristHome() {
           isTourist
             ? <div className="tourist-content tourist-view-content"><TouristBookingHistory /></div>
             : <Navigate to={ROUTES.LOGIN} replace state={{ from: { pathname: ROUTES.TOURIST_BOOKINGS }, accountType: "visitor" }} />
+        ) : view === "profile" && !isTourist ? (
+          <Navigate to={ROUTES.LOGIN} replace state={{ from: { pathname: "/tourist/profile" }, accountType: "visitor" }} />
         ) : view === "home" ? (
           <TouristLanding
             query={query}
@@ -969,6 +1013,7 @@ export default function TouristHome() {
         ) : view === "crafts" ? (
           <TouristVillagePages
             crafts={crafts}
+            traditionalCrafts={visibleTraditionalCrafts}
             favoriteIds={favoriteIds}
             onFavorite={toggleFavorite}
             query={query}
@@ -989,6 +1034,7 @@ export default function TouristHome() {
             favoriteIds={favoriteIds}
             onFavorite={toggleFavorite}
             onNotice={showNotice}
+            homeRoute={homeRoute}
           />
         ) : view === "craft" ? (
           <TouristVillageDetail
@@ -999,6 +1045,7 @@ export default function TouristHome() {
             favoriteIds={favoriteIds}
             onFavorite={toggleFavorite}
             onNotice={showNotice}
+            homeRoute={homeRoute}
           />
         ) : (
           <div className={`tourist-content tourist-view-content${view === "activities" ? " tourist-activities-content" : ""}${view === "activity" ? " tourist-activity-detail-content" : ""}${view === "artisans" ? " tourist-artisans-content" : ""}${view === "artisan" ? " tourist-artisan-detail-content" : ""}${["products", "product"].includes(view) ? " tourist-product-content" : ""}${view === "stories" ? " tourist-culture-content" : ""}`}>
@@ -1027,6 +1074,9 @@ export default function TouristHome() {
               onNavigate={goToView}
               onNotice={showNotice}
               onBooking={submitActivityBooking}
+              isTourist={isTourist}
+              avatarUploading={avatarUploading}
+              onAvatarChange={changeAvatar}
             />
           </div>
         )}

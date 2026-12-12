@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
+import { normalizeTouristCity, touristCityOptions } from "../../utils/touristCities.js";
 
 const craftRoute = (craft) => `/tourist/traditional-craft/${craft.id}`;
 
@@ -82,10 +83,6 @@ export default function TouristTraditionalCrafts({
   const [selectedCraft, setSelectedCraft] = useState("Tất cả nghề");
   const [sort, setSort] = useState("Mặc định");
   const [page, setPage] = useState(1);
-  const locations = useMemo(
-    () => [...new Set(crafts.flatMap((craft) => craft.villages.split(",").map((village) => village.trim()).filter(Boolean)))],
-    [crafts],
-  );
   const craftOptions = useMemo(() => crafts.map((craft) => craft.name), [crafts]);
   const visibleCrafts = useMemo(() => {
     const searchTerm = query.trim().toLocaleLowerCase("vi");
@@ -93,7 +90,7 @@ export default function TouristTraditionalCrafts({
       `${craft.name} ${craft.origin} ${craft.villages} ${craft.description} ${craft.technique} ${craft.culturalValue}`
         .toLocaleLowerCase("vi")
         .includes(searchTerm)
-        && (place === "Tất cả địa điểm" || craft.villages.split(",").some((village) => village.trim() === place))
+        && (place === "Tất cả địa điểm" || (craft.provinces || []).some((province) => normalizeTouristCity(province) === normalizeTouristCity(place)))
         && (selectedCraft === "Tất cả nghề" || craft.name === selectedCraft),
     );
     if (sort === "Nhiều nghệ nhân") filtered = [...filtered].sort((a, b) => b.artisanCount - a.artisanCount);
@@ -134,15 +131,15 @@ export default function TouristTraditionalCrafts({
           <div className="tourist-traditional-filters tourist-artisans-selects">
             <label className={place !== "Tất cả địa điểm" ? "has-selection" : ""}>
               <MapPin className="tourist-artisans-option-icon" size={16} />
-              <select aria-label="Lọc theo làng nghề" value={place} onChange={(event) => { setPlace(event.target.value); setPage(1); }}>
+              <select aria-label="Lọc theo tỉnh/thành phố" value={place} onChange={(event) => { setPlace(event.target.value); setPage(1); }}>
                 <option>Tất cả địa điểm</option>
-                {locations.map((item) => <option key={item}>{item}</option>)}
+                {touristCityOptions.map((item) => <option key={item}>{item}</option>)}
               </select>
               <ChevronDown size={14} />
             </label>
             <label className={selectedCraft !== "Tất cả nghề" ? "has-selection" : ""}>
               <BookOpen className="tourist-artisans-option-icon" size={16} />
-              <select aria-label="Lọc theo nghề truyền thống" value={selectedCraft} onChange={(event) => { setSelectedCraft(event.target.value); setPage(1); }}>
+              <select aria-label="Lọc theo tên nghề truyền thống" value={selectedCraft} onChange={(event) => { setSelectedCraft(event.target.value); setPage(1); }}>
                 <option>Tất cả nghề</option>
                 {craftOptions.map((item) => <option key={item}>{item}</option>)}
               </select>

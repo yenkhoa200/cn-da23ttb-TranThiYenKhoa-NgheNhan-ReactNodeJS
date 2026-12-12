@@ -1,6 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const pool = require("../config/database");
+const { ensureCraftRequestSchema } = require("../utils/craftRequestSchema");
 const cloudinary = require("../config/cloudinary");
 const { createNotification } = require("../services/notificationService");
 
@@ -86,7 +87,17 @@ async function ensureLegacyProfileColumns(queryable = pool) {
   await queryable.query(
     `ALTER TABLE artisans
        ADD COLUMN IF NOT EXISTS craft_village_description TEXT,
-       ADD COLUMN IF NOT EXISTS experience_description TEXT`
+       ADD COLUMN IF NOT EXISTS experience_description TEXT,
+       ADD COLUMN IF NOT EXISTS primary_craft_id BIGINT REFERENCES traditional_crafts(craft_id) ON DELETE SET NULL`
+  );
+  await queryable.query(
+    `UPDATE artisans ar
+     SET primary_craft_id = (
+       SELECT min(ac.craft_id)
+       FROM artisan_crafts ac
+       WHERE ac.artisan_id = ar.artisan_id
+     )
+     WHERE ar.primary_craft_id IS NULL`
   );
 }
 
@@ -95,12 +106,18 @@ async function ensureCurrentProfileColumns(queryable = pool) {
     `ALTER TABLE nghe_nhan
        ADD COLUMN IF NOT EXISTS gioi_tinh VARCHAR(10),
        ADD COLUMN IF NOT EXISTS lang_nghe_mo_ta TEXT,
-       ADD COLUMN IF NOT EXISTS hoat_dong_trai_nghiem_mo_ta TEXT`
+       ADD COLUMN IF NOT EXISTS hoat_dong_trai_nghiem_mo_ta TEXT,
+       ADD COLUMN IF NOT EXISTS ma_nghe_chinh BIGINT REFERENCES nghe_truyen_thong(ma_nghe) ON DELETE SET NULL`
   );
-}
-
-function splitCraftNames(value) {
-  return [...new Set(value.split(",").map((name) => name.trim()).filter(Boolean))];
+  await queryable.query(
+    `UPDATE nghe_nhan nn
+     SET ma_nghe_chinh = (
+       SELECT min(nnn.ma_nghe)
+       FROM nghe_nhan_nghe nnn
+       WHERE nnn.ma_nn = nn.ma_nn
+     )
+     WHERE nn.ma_nghe_chinh IS NULL`
+  );
 }
 
 function profileQuery(isLegacySchema) {
@@ -114,6 +131,22 @@ function profileQuery(isLegacySchema) {
                    ar.craft_background AS qua_trinh_lam_nghe,
                    coalesce(ar.craft_village_description, '') AS lang_nghe_mo_ta,
                    coalesce(ar.experience_description, '') AS hoat_dong_trai_nghiem_mo_ta,
+                   coalesce(ar.primary_craft_id, (
+                     SELECT min(ac.craft_id)
+                     FROM artisan_crafts ac
+                     WHERE ac.artisan_id = a.account_id
+                   ))::text AS nghe_truyen_thong_id,
+                   ''::text AS linh_vuc_nghe,
+                   coalesce((
+                     SELECT json_agg(json_build_object(
+                       'id', tc.craft_id::text,
+                       'name', tc.craft_name,
+                       'category', ''
+                     ) ORDER BY tc.craft_name)
+                     FROM artisan_crafts ac
+                     JOIN traditional_crafts tc ON tc.craft_id = ac.craft_id
+                     WHERE ac.artisan_id = a.account_id
+                   ), '[]'::json) AS nghe_truyen_thong_options,
                    coalesce((
                      SELECT string_agg(DISTINCT tc.craft_name, ', ')
                      FROM artisan_crafts ac
@@ -146,6 +179,44 @@ function profileQuery(isLegacySchema) {
                  nn.ngay_sinh::text AS ngay_sinh, nn.gioi_tinh, nn.dia_chi, nn.gioi_thieu, nn.so_nam_kn,
                  nn.qua_trinh_lam_nghe, nn.lang_nghe_mo_ta,
                  nn.hoat_dong_trai_nghiem_mo_ta,
+                 coalesce(nn.ma_nghe_chinh, (
+                   SELECT min(nnn.ma_nghe)
+                   FROM nghe_nhan_nghe nnn
+                   WHERE nnn.ma_nn = tk.ma_tk
+                 ))::text AS nghe_truyen_thong_id,
+                 coalesce((
+                   SELECT nt.danh_muc_nghe
+                   FROM nghe_truyen_thong nt
+                   WHERE nt.ma_nghe = coalesce(nn.ma_nghe_chinh, (
+                     SELECT min(nnn.ma_nghe)
+                     FROM nghe_nhan_nghe nnn
+                     WHERE nnn.ma_nn = tk.ma_tk
+                   ))
+                 ), '') AS linh_vuc_nghe,
+                 coalesce((
+                   SELECT json_agg(json_build_object(
+                     'id', craft_option.ma_nghe::text,
+                     'name', craft_option.ten_nghe,
+                     'category', coalesce(craft_option.danh_muc_nghe, '')
+                   ) ORDER BY craft_option.is_selected DESC, craft_option.ten_nghe)
+                   FROM (
+                     SELECT nt.ma_nghe, nt.ten_nghe, nt.danh_muc_nghe,
+                            bool_or(eligible.is_selected) AS is_selected
+                     FROM nghe_truyen_thong nt
+                     JOIN (
+                       SELECT nnn.ma_nghe, true AS is_selected
+                       FROM nghe_nhan_nghe nnn
+                       WHERE nnn.ma_nn = tk.ma_tk
+                       UNION
+                       SELECT approved.ma_nghe, false AS is_selected
+                       FROM de_nghi_nghe dn
+                       JOIN nghe_truyen_thong approved
+                         ON lower(approved.ten_nghe) = lower(dn.ten_nghe)
+                       WHERE dn.ma_nn = tk.ma_tk AND dn.trang_thai = 'da_duyet'
+                     ) eligible ON eligible.ma_nghe = nt.ma_nghe
+                     GROUP BY nt.ma_nghe, nt.ten_nghe, nt.danh_muc_nghe
+                   ) craft_option
+                 ), '[]'::json) AS nghe_truyen_thong_options,
                  coalesce((
                    SELECT string_agg(DISTINCT nt.ten_nghe, ', ')
                    FROM nghe_nhan_nghe nnn
@@ -179,7 +250,10 @@ const artisanProfileController = {
     try {
       const isLegacySchema = await usesLegacySchema();
       if (isLegacySchema) await ensureLegacyProfileColumns();
-      else await ensureCurrentProfileColumns();
+      else {
+        await ensureCraftRequestSchema(pool);
+        await ensureCurrentProfileColumns();
+      }
       const result = await pool.query(profileQuery(isLegacySchema), [req.user.id]);
 
       if (!result.rowCount) {
@@ -207,13 +281,12 @@ const artisanProfileController = {
     const craftVillageName = typeof req.body.craftVillageName === "string"
       ? req.body.craftVillageName.trim()
       : "";
-    const craftName = typeof req.body.craftName === "string"
-      ? req.body.craftName.trim()
-      : "";
+    const craftId = req.body.craftId === undefined || req.body.craftId === null
+      ? ""
+      : String(req.body.craftId).trim();
     const experienceDescription = typeof req.body.experienceDescription === "string"
       ? req.body.experienceDescription.trim()
       : "";
-    const craftNames = splitCraftNames(craftName);
     const years = Number(req.body.yearsOfExperience);
 
     if (!name || name.length > 100) {
@@ -222,6 +295,10 @@ const artisanProfileController = {
 
     if (!["Nam", "Nữ", "Khác"].includes(gender)) {
       return res.status(400).json({ success: false, message: "Vui lòng chọn giới tính hợp lệ." });
+    }
+
+    if (craftId && (!/^[1-9]\d*$/.test(craftId) || !Number.isSafeInteger(Number(craftId)))) {
+      return res.status(400).json({ success: false, message: "Vui lòng chọn nghề truyền thống hợp lệ." });
     }
 
     if (phone && (phoneDigits.length < 8 || phoneDigits.length > 15)) {
@@ -248,11 +325,9 @@ const artisanProfileController = {
       { label: "Mô tả hoạt động trải nghiệm", value: experienceDescription, max: 10000 },
     ];
     const exceededLimits = lengthLimits.filter(({ value, max }) => value.length > max);
-    const longCraftNames = craftNames.filter((craft) => craft.length > 150);
-    const exceededDetails = [
-      ...exceededLimits.map(({ label, value, max }) => `${label} (${value.length}/${max} ký tự)`),
-      ...longCraftNames.map((craft) => `Nghề truyền thống (${craft.length}/150 ký tự)`),
-    ];
+    const exceededDetails = exceededLimits.map(
+      ({ label, value, max }) => `${label} (${value.length}/${max} ký tự)`
+    );
 
     if (exceededDetails.length) {
       return res.status(400).json({
@@ -269,8 +344,12 @@ const artisanProfileController = {
     try {
       await client.query("BEGIN");
       const isLegacySchema = await usesLegacySchema(client);
-      if (isLegacySchema) await ensureLegacyProfileColumns(client);
-      else await ensureCurrentProfileColumns(client);
+      if (isLegacySchema) {
+        await ensureLegacyProfileColumns(client);
+      } else {
+        await ensureCraftRequestSchema(client);
+        await ensureCurrentProfileColumns(client);
+      }
 
       const accountResult = isLegacySchema
         ? await client.query(
@@ -294,19 +373,35 @@ const artisanProfileController = {
       }
 
       if (isLegacySchema) {
+        if (craftId) {
+          const eligibleCraft = await client.query(
+            `SELECT 1 FROM artisan_crafts
+             WHERE artisan_id = $1 AND craft_id = $2`,
+            [req.user.id, craftId]
+          );
+          if (!eligibleCraft.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+              success: false,
+              message: "Chỉ có thể chọn nghề đã liên kết với hồ sơ.",
+            });
+          }
+        }
+
         await client.query(
           `INSERT INTO artisans (
              artisan_id, address, introduction, years_of_experience, craft_background,
-             craft_village_description, experience_description
+             craft_village_description, experience_description, primary_craft_id
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            ON CONFLICT (artisan_id) DO UPDATE SET
              address = EXCLUDED.address,
              introduction = EXCLUDED.introduction,
              years_of_experience = EXCLUDED.years_of_experience,
              craft_background = EXCLUDED.craft_background,
              craft_village_description = EXCLUDED.craft_village_description,
-             experience_description = EXCLUDED.experience_description`,
+             experience_description = EXCLUDED.experience_description,
+             primary_craft_id = EXCLUDED.primary_craft_id`,
           [
             req.user.id,
             address || null,
@@ -315,15 +410,44 @@ const artisanProfileController = {
             careerHistory || null,
             craftVillageDescription || null,
             experienceDescription || null,
+            craftId || null,
           ]
         );
       } else {
+        if (craftId) {
+          const eligibleCraft = await client.query(
+            `SELECT nt.ma_nghe
+             FROM nghe_truyen_thong nt
+             WHERE nt.ma_nghe = $1
+               AND (
+                 EXISTS (
+                   SELECT 1 FROM nghe_nhan_nghe nnn
+                   WHERE nnn.ma_nn = $2 AND nnn.ma_nghe = nt.ma_nghe
+                 )
+                 OR EXISTS (
+                   SELECT 1 FROM de_nghi_nghe dn
+                   WHERE dn.ma_nn = $2
+                     AND dn.trang_thai = 'da_duyet'
+                     AND lower(dn.ten_nghe) = lower(nt.ten_nghe)
+                 )
+               )`,
+            [craftId, req.user.id]
+          );
+          if (!eligibleCraft.rowCount) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+              success: false,
+              message: "Chỉ có thể chọn nghề đã đăng ký hoặc được Admin duyệt.",
+            });
+          }
+        }
+
         await client.query(
           `INSERT INTO nghe_nhan (
              ma_nn, ngay_sinh, gioi_tinh, dia_chi, gioi_thieu, so_nam_kn, qua_trinh_lam_nghe,
-             lang_nghe_mo_ta, hoat_dong_trai_nghiem_mo_ta
+             lang_nghe_mo_ta, hoat_dong_trai_nghiem_mo_ta, ma_nghe_chinh
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            ON CONFLICT (ma_nn) DO UPDATE SET
              ngay_sinh = EXCLUDED.ngay_sinh,
              gioi_tinh = EXCLUDED.gioi_tinh,
@@ -332,7 +456,8 @@ const artisanProfileController = {
              so_nam_kn = EXCLUDED.so_nam_kn,
              qua_trinh_lam_nghe = EXCLUDED.qua_trinh_lam_nghe,
              lang_nghe_mo_ta = EXCLUDED.lang_nghe_mo_ta,
-             hoat_dong_trai_nghiem_mo_ta = EXCLUDED.hoat_dong_trai_nghiem_mo_ta`,
+             hoat_dong_trai_nghiem_mo_ta = EXCLUDED.hoat_dong_trai_nghiem_mo_ta,
+             ma_nghe_chinh = EXCLUDED.ma_nghe_chinh`,
           [
             req.user.id,
             birthDateValue,
@@ -343,8 +468,17 @@ const artisanProfileController = {
             careerHistory || null,
             craftVillageDescription || null,
             experienceDescription || null,
+            craftId || null,
           ]
         );
+        if (craftId) {
+          await client.query(
+            `INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe)
+             VALUES ($1, $2)
+             ON CONFLICT (ma_nn, ma_nghe) DO NOTHING`,
+            [req.user.id, craftId]
+          );
+        }
       }
 
       if (isLegacySchema) {
@@ -363,32 +497,6 @@ const artisanProfileController = {
                  VALUES ($1, $2)
                  ON CONFLICT (artisan_id, craft_village_id) DO NOTHING`,
                 [req.user.id, rows[0].craft_village_id]
-              );
-            }
-          });
-        }
-        await client.query(
-          `DELETE FROM artisan_crafts ac
-           USING traditional_crafts tc
-           WHERE ac.craft_id = tc.craft_id
-             AND ac.artisan_id = $1
-             AND NOT (tc.craft_name = ANY($2::text[]))`,
-          [req.user.id, craftNames]
-        );
-        for (const currentCraftName of craftNames) {
-          await client.query(
-            `INSERT INTO traditional_crafts (craft_name)
-             VALUES ($1)
-             ON CONFLICT (craft_name) DO UPDATE SET craft_name = EXCLUDED.craft_name
-             RETURNING craft_id`,
-            [currentCraftName]
-          ).then(async ({ rows }) => {
-            if (rows[0]?.craft_id) {
-              await client.query(
-                `INSERT INTO artisan_crafts (artisan_id, craft_id)
-                 VALUES ($1, $2)
-                 ON CONFLICT (artisan_id, craft_id) DO NOTHING`,
-                [req.user.id, rows[0].craft_id]
               );
             }
           });
@@ -417,39 +525,13 @@ const artisanProfileController = {
           }
         }
 
-        await client.query(
-          `DELETE FROM nghe_nhan_nghe nnn
-           USING nghe_truyen_thong nt
-           WHERE nnn.ma_nghe = nt.ma_nghe
-             AND nnn.ma_nn = $1
-             AND NOT (nt.ten_nghe = ANY($2::text[]))`,
-          [req.user.id, craftNames]
-        );
-        for (const currentCraftName of craftNames) {
-          const craftResult = await client.query(
-            `INSERT INTO nghe_truyen_thong (ten_nghe)
-             VALUES ($1)
-             ON CONFLICT (ten_nghe) DO UPDATE SET ten_nghe = EXCLUDED.ten_nghe
-             RETURNING ma_nghe`,
-            [currentCraftName]
+        if (villageId && craftId) {
+          await client.query(
+            `INSERT INTO lang_nghe_nghe (ma_ln, ma_nghe)
+             VALUES ($1, $2)
+             ON CONFLICT (ma_ln, ma_nghe) DO NOTHING`,
+            [villageId, craftId]
           );
-          const craftId = craftResult.rows[0]?.ma_nghe || null;
-          if (craftId) {
-            await client.query(
-              `INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe)
-               VALUES ($1, $2)
-               ON CONFLICT (ma_nn, ma_nghe) DO NOTHING`,
-              [req.user.id, craftId]
-            );
-            if (villageId) {
-              await client.query(
-                `INSERT INTO lang_nghe_nghe (ma_ln, ma_nghe)
-                 VALUES ($1, $2)
-                 ON CONFLICT (ma_ln, ma_nghe) DO NOTHING`,
-                [villageId, craftId]
-              );
-            }
-          }
         }
       }
 
@@ -755,9 +837,15 @@ const artisanProfileController = {
         ? await pool.query(
           `SELECT mf.media_id AS id, mf.media_type AS type, mf.file_url AS url,
                   mf.caption, mf.uploaded_at,
-                  coalesce(p.product_name, 'Thư viện nghệ nhân') AS category
+                  coalesce(p.product_name, 'Thư viện nghệ nhân') AS category,
+                  CASE
+                    WHEN a.avatar_url = mf.file_url THEN 'avatar'
+                    WHEN mf.product_id IS NOT NULL THEN 'product'
+                    ELSE 'other'
+                  END AS media_category
            FROM media_files mf
            LEFT JOIN products p ON p.product_id = mf.product_id
+           LEFT JOIN accounts a ON a.account_id = mf.uploaded_by_account_id
            WHERE mf.uploaded_by_account_id = $1
              AND mf.media_type IN ('hinh_anh', 'video')
            ORDER BY mf.uploaded_at DESC, mf.media_id DESC`,
@@ -767,9 +855,19 @@ const artisanProfileController = {
           `SELECT pt.ma_pt AS id, pt.loai_tu_lieu AS type,
                   pt.duong_dan_tep AS url, pt.chu_thich AS caption,
                   pt.ngay_tai_len AS uploaded_at,
-                  coalesce(sp.ten_sp, 'Thư viện nghệ nhân') AS category
+                  coalesce(sp.ten_sp, 'Thư viện nghệ nhân') AS category,
+                  CASE
+                    WHEN tk.ma_pt_anh_dai_dien = pt.ma_pt
+                      OR pt.chu_thich = 'Ảnh đại diện'
+                      THEN 'avatar'
+                    WHEN pt.ma_sp IS NOT NULL THEN 'product'
+                    WHEN pt.ma_nd IS NOT NULL THEN 'story'
+                    ELSE 'other'
+                  END AS media_category
            FROM da_phuong_tien pt
            LEFT JOIN san_pham sp ON sp.ma_sp = pt.ma_sp
+           LEFT JOIN nd_van_hoa nd ON nd.ma_nd = pt.ma_nd
+           LEFT JOIN tai_khoan tk ON tk.ma_tk = pt.ma_tk_tai_len
            WHERE pt.ma_tk_tai_len = $1
              AND pt.loai_tu_lieu IN ('hinh_anh', 'video')
            ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC`,
@@ -855,7 +953,7 @@ const artisanProfileController = {
         : await pool.query(
           `SELECT dg.ma_dg AS id, dg.diem_danh_gia AS rating,
                   coalesce(dg.noi_dung_danh_gia, '') AS comment,
-                  dg.ngay_danh_gia AS "createdAt",
+                  dg.ngay_duyet AS "createdAt",
                   visitor.ho_ten AS "visitorName",
                   (SELECT avatar.duong_dan_tep
                    FROM da_phuong_tien avatar
@@ -876,7 +974,7 @@ const artisanProfileController = {
                OR dg.ma_sp IN (SELECT ma_sp FROM san_pham WHERE ma_nn = $1)
                OR dg.ma_hd IN (SELECT ma_hd FROM hoat_dong_trai_nghiem WHERE ma_nn = $1)
              )
-           ORDER BY dg.ngay_danh_gia DESC, dg.ma_dg DESC`,
+           ORDER BY dg.ngay_duyet DESC NULLS LAST, dg.ma_dg DESC`,
           [req.user.id]
         );
 
@@ -949,6 +1047,7 @@ const artisanProfileController = {
         data: {
           ...result.rows[0],
           category: "Thư viện nghệ nhân",
+          media_category: "other",
           cloudinary_public_id: uploadedFile.public_id,
           cloudinary_resource_type: uploadedFile.resource_type,
         },
@@ -1076,7 +1175,10 @@ const artisanProfileController = {
     try {
       const isLegacySchema = await usesLegacySchema();
       if (isLegacySchema) await ensureLegacyProfileColumns();
-      else await ensureCurrentProfileColumns();
+      else {
+        await ensureCraftRequestSchema(pool);
+        await ensureCurrentProfileColumns();
+      }
 
       const profile = await pool.query(profileQuery(isLegacySchema), [req.user.id]);
       if (!profile.rowCount) {

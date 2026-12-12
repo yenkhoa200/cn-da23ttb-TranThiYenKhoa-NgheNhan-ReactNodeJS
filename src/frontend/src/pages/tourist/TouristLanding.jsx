@@ -13,6 +13,7 @@ import {
   Clock3,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import HorizontalCarousel from "../../components/common/HorizontalCarousel.jsx";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
 
 const heroSlides = [
@@ -61,8 +62,8 @@ function HomeFeatureSection({ id, title, eyebrow, items, kind, link }) {
         <Link className="tourist-more" to={link}>Xem tất cả <ArrowRight size={15} /></Link>
       </div>
       {items.length ? (
-        <div className="tourist-home-feature-grid">
-          {items.slice(0, 3).map((item) => {
+        <HorizontalCarousel trackClassName="tourist-home-feature-grid" label={title}>
+          {items.map((item) => {
             const itemTitle = item.name || item.title;
             const subtitle = item.craft || item.category;
             return (
@@ -95,7 +96,7 @@ function HomeFeatureSection({ id, title, eyebrow, items, kind, link }) {
               </Link>
             );
           })}
-        </div>
+        </HorizontalCarousel>
       ) : (
         <p className="tourist-empty">Chưa có nội dung được nghệ nhân đăng.</p>
       )}

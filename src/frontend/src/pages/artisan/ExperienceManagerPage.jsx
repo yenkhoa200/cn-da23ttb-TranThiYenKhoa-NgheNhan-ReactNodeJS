@@ -10,7 +10,6 @@ import {
   Plus,
   Search,
   Trash2,
-  Upload,
   UsersRound,
   X,
 } from "lucide-react";
@@ -248,17 +247,20 @@ export default function ExperienceManagerPage() {
 
   return (
     <main className="experience-page">
-      <div className="experience-page-heading">
-        <div>
+      <section className="experience-page-heading experience-page-banner">
+        <span className="experience-banner-icon" aria-hidden="true">
+          <CalendarDays size={23} />
+        </span>
+        <div className="experience-banner-copy">
           <span className="experience-eyebrow">KHÔNG GIAN NGHỆ NHÂN</span>
-          <h1>Đưa nghề Việt đến gần du khách</h1>
+          <h1>Hoạt động trải nghiệm</h1>
           <p>Tạo, cập nhật và quản lý những buổi trải nghiệm làng nghề của bạn.</p>
         </div>
         <Link className="experience-primary-button" to={ROUTES.ARTISAN_EXPERIENCE_CREATE}>
           <Plus size={15} />
           Thêm hoạt động mới
         </Link>
-      </div>
+      </section>
 
       <section className="experience-stats" aria-label="Thống kê hoạt động">
         <article className="experience-stat-card">

@@ -9,8 +9,9 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  ClipboardList,
+  MapPinned,
   Package,
-  Search,
   ShieldAlert,
   UserCheck,
   Users,
@@ -27,7 +28,9 @@ export const adminNavigation = [
   { label: "Tổng quan", path: ROUTES.ADMIN_DASHBOARD, icon: LayoutDashboard },
   { label: "Quản lý tài khoản", path: "/admin/accounts", icon: Users },
   { label: "Quản lý nghệ nhân", path: "/admin/artisans", icon: UserCheck },
+  { label: "Quản lý làng nghề", path: "/admin/villages", icon: MapPinned },
   { label: "Nghề truyền thống", path: "/admin/crafts", icon: Leaf },
+  { label: "Đề nghị bổ sung nghề", path: "/admin/craft-requests", icon: ClipboardList },
   { label: "Quản lý sản phẩm", path: "/admin/products", icon: Package },
   { label: "Nội dung văn hóa", path: "/admin/stories", icon: BookOpen },
   { label: "Hoạt động trải nghiệm", path: "/admin/experiences", icon: CalendarDays },
@@ -67,7 +70,7 @@ export function AdminSidebar({ onClose, reportsCount }) {
   );
 }
 
-export function AdminHeader({ currentTitle, search, onSearchChange, onSearchSubmit, onMenuOpen }) {
+export function AdminHeader({ onMenuOpen }) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -131,20 +134,6 @@ export function AdminHeader({ currentTitle, search, onSearchChange, onSearchSubm
         <Menu size={20} />
       </button>
 
-      <div className="admin-header-title">
-        <h1>{currentTitle}</h1>
-      </div>
-
-      <form className="admin-header-search" onSubmit={onSearchSubmit}>
-        <Search size={17} />
-        <input
-          aria-label="Tìm kiếm nhanh"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Tìm nhanh chức năng..."
-        />
-      </form>
-
       <div className="admin-header-actions">
         <div className="admin-notification-wrap">
           <button
@@ -181,8 +170,6 @@ export function AdminHeader({ currentTitle, search, onSearchChange, onSearchSubm
             </section>
           )}
         </div>
-
-        <span className="admin-header-divider" />
 
         <div className="admin-profile-wrap">
           <button

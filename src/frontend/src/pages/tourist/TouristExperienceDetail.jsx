@@ -20,45 +20,9 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "../../routes/path.js";
+import { parseActivityRequirements } from "../../utils/experienceDetails.js";
 
-function parseActivityRequirements(requirements = "") {
-  const result = { requirements: "", preparation: "", notes: "" };
-  const text = String(requirements || "").trim();
-  if (!text) return result;
-
-  const sections = [
-    ["requirements", /^Yêu cầu tham gia\s*:/i],
-    ["preparation", /^Vật liệu cần chuẩn bị\s*:/i],
-    ["notes", /^Lưu ý\s*:/i],
-  ];
-  let activeSection = null;
-  let foundSection = false;
-
-  text.split("\n").forEach((line) => {
-    const trimmedLine = line.trim();
-    if (!trimmedLine) return;
-
-    const section = sections.find(([, pattern]) => pattern.test(trimmedLine));
-    if (section) {
-      foundSection = true;
-      activeSection = section[0];
-      const value = trimmedLine.replace(section[1], "").trim();
-      if (value) result[activeSection] = value;
-      return;
-    }
-
-    if (activeSection) {
-      result[activeSection] = result[activeSection]
-        ? `${result[activeSection]}\n${trimmedLine}`
-        : trimmedLine;
-    }
-  });
-
-  if (!foundSection) result.requirements = text;
-  return result;
-}
-
-export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBooking }) {
+export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBooking, homeRoute = ROUTES.TOURIST }) {
   const [activePhoto, setActivePhoto] = useState(0);
   const [activeTab, setActiveTab] = useState("Giới thiệu");
   const [participants, setParticipants] = useState(1);
@@ -125,7 +89,7 @@ export function ActivityDetail({ item, favoriteIds, onFavorite, mediaItems, onBo
   return (
     <div className="tourist-view tourist-activity-detail">
       <div className="tourist-breadcrumb">
-        <Link to={ROUTES.TOURIST}>Trang chủ</Link>
+        <Link to={homeRoute}>Trang chủ</Link>
         <span>›</span>
         <Link to="/tourist/activities">Hoạt động trải nghiệm</Link>
         <span>›</span>

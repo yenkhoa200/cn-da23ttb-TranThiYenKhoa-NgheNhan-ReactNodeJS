@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { CloudUpload, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import "../../styles/ArtisanStory.css";
 import artisanStoryService from "../../services/artisanStoryService";
 import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
@@ -55,6 +56,7 @@ export default function ArtisanStory() {
   const [existingMedia, setExistingMedia] = useState([]);
   const [imageFiles, setImageFiles] = useState([]);
   const [videoFile, setVideoFile] = useState(null);
+  const videoFileInputRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [storyTab, setStoryTab] = useState("published");
   const [viewingPublishedId, setViewingPublishedId] = useState(null);
@@ -233,7 +235,7 @@ export default function ArtisanStory() {
       <div className="story-banner-card">
         <div className="banner-icon">✿</div>
         <div className="banner-text">
-          <span className="eyebrow">LƯU GIỮ KÝ ỨC DI SẢN</span>
+          {/*<span className="eyebrow">LƯU GIỮ KÝ ỨC DI SẢN</span>*/}
           <h2>Kể câu chuyện văn hóa & Ký ức làng nghề</h2>
           <p>Chia sẻ câu chuyện nghề truyền thống kèm hình ảnh và video tư liệu.</p>
         </div>
@@ -360,17 +362,24 @@ export default function ArtisanStory() {
                 placeholder="https://www.youtube.com/watch?v=..."
               />
             </div>
-            <label className="upload-video-btn">
-              📁 Tải video từ máy
-              <input
-                type="file"
-                accept="video/mp4,video/quicktime,video/webm"
-                onChange={(event) => {
-                  setVideoFile(event.target.files?.[0] || null);
-                  if (event.target.files?.[0]) setVideoLink("");
-                }}
-              />
-            </label>
+            <button
+              className="upload-video-btn"
+              type="button"
+              onClick={() => videoFileInputRef.current?.click()}
+            >
+              <CloudUpload size={17} aria-hidden="true" />
+              Tải video từ máy
+            </button>
+            <input
+              ref={videoFileInputRef}
+              className="story-video-file-input"
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              onChange={(event) => {
+                setVideoFile(event.target.files?.[0] || null);
+                if (event.target.files?.[0]) setVideoLink("");
+              }}
+            />
             {videoFile && <span className="auto-recognize">Đã nhận diện: {videoFile.name}</span>}
           </div>
 
@@ -485,7 +494,8 @@ export default function ArtisanStory() {
       <div className="story-submit-bar">
         <div className="submit-buttons">
           <button type="button" className="btn-preview" onClick={() => saveStory(false)} disabled={loading}>
-            💾 Lưu nháp
+            <Save size={16} aria-hidden="true" />
+            Lưu nháp
           </button>
           <button type="button" className="btn-publish" onClick={() => saveStory(true)} disabled={loading}>
             ĐĂNG BÀI

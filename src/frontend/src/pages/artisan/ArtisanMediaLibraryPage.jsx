@@ -20,9 +20,28 @@ import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
 import artisanProfileService, {
   getProfileImageUrl,
 } from "../../services/artisanProfileService.js";
+import { getYouTubeVideoId } from "../../utils/youtube.js";
 import "../../styles/ArtisanMediaLibraryPage.css";
 
 const pageSize = 8;
+const imageCategories = [
+  { value: "product", label: "Ảnh sản phẩm" },
+  { value: "story", label: "Ảnh câu chuyện văn hóa" },
+  { value: "avatar", label: "Ảnh đại diện" },
+];
+const videoCategories = [
+  { value: "product", label: "Video sản phẩm" },
+  { value: "story", label: "Video câu chuyện văn hóa" },
+];
+const mediaCategoryLabels = {
+  hinh_anh: Object.fromEntries(imageCategories.map(({ value, label }) => [value, label])),
+  video: Object.fromEntries(videoCategories.map(({ value, label }) => [value, label])),
+};
+
+function mediaCategoryLabel(media) {
+  const mediaTypeLabel = media.type === "video" ? "Video" : "Ảnh";
+  return mediaCategoryLabels[media.type]?.[media.media_category] || `${mediaTypeLabel} khác`;
+}
 
 function mediaTitle(media) {
   const fileName = decodeURIComponent(media.url.split("/").pop() || "");
@@ -58,6 +77,7 @@ function formatVideoTime(seconds) {
 function MediaPreview({ media, onOpen, compact = false }) {
   const videoRef = useRef(null);
   const [duration, setDuration] = useState("");
+  const youtubeVideoId = media.type === "video" ? getYouTubeVideoId(media.url) : null;
 
   return (
     <button
@@ -68,16 +88,24 @@ function MediaPreview({ media, onOpen, compact = false }) {
     >
       {media.type === "video" ? (
         <>
-          <video
-            ref={videoRef}
-            src={media.url}
-            preload="metadata"
-            muted
-            playsInline
-            onLoadedMetadata={() => setDuration(formatVideoTime(videoRef.current?.duration))}
-          />
+          {youtubeVideoId ? (
+            <img
+              src={`https://img.youtube.com/vi/${encodeURIComponent(youtubeVideoId)}/hqdefault.jpg`}
+              alt=""
+              loading="lazy"
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              src={media.url}
+              preload="metadata"
+              muted
+              playsInline
+              onLoadedMetadata={() => setDuration(formatVideoTime(videoRef.current?.duration))}
+            />
+          )}
           <span className="artisan-media-play"><Play size={22} fill="currentColor" /></span>
-          {duration && <span className="artisan-media-duration">{duration}</span>}
+          {!youtubeVideoId && duration && <span className="artisan-media-duration">{duration}</span>}
         </>
       ) : (
         <img src={media.url} alt={mediaTitle(media)} loading="lazy" />
@@ -131,11 +159,8 @@ export default function ArtisanMediaLibraryPage() {
   const videoCount = media.filter((item) => item.type === "video").length;
 
   const categories = useMemo(
-    () => [...new Set(media
-      .filter((item) => item.type === activeTab)
-      .map((item) => item.category)
-      .filter(Boolean))],
-    [activeTab, media],
+    () => activeTab === "hinh_anh" ? imageCategories : videoCategories,
+    [activeTab],
   );
 
   const filteredMedia = useMemo(() => {
@@ -145,8 +170,10 @@ export default function ArtisanMediaLibraryPage() {
       .filter((item) => item.type === activeTab)
       .filter((item) => {
         const matchesQuery = !query
-          || `${mediaTitle(item)} ${item.category || ""}`.toLocaleLowerCase("vi").includes(query);
-        const matchesCategory = categoryFilter === "all" || item.category === categoryFilter;
+          || `${mediaTitle(item)} ${item.category || ""} ${mediaCategoryLabel(item)}`
+            .toLocaleLowerCase("vi").includes(query);
+        const matchesCategory = categoryFilter === "all"
+          || (item.media_category || "other") === categoryFilter;
         return matchesQuery && matchesCategory;
       })
       .sort((a, b) => {
@@ -158,6 +185,9 @@ export default function ArtisanMediaLibraryPage() {
 
   const pageCount = Math.max(1, Math.ceil(filteredMedia.length / pageSize));
   const pageMedia = filteredMedia.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const selectedYouTubeVideoId = selectedMedia?.type === "video"
+    ? getYouTubeVideoId(selectedMedia.url)
+    : null;
 
   const changeTab = (tab) => {
     setActiveTab(tab);
@@ -287,7 +317,9 @@ export default function ArtisanMediaLibraryPage() {
             }}
           >
             <option value="all">Tất cả danh mục</option>
-            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+            {categories.map((category) => (
+              <option key={category.value} value={category.value}>{category.label}</option>
+            ))}
           </select>
           <ChevronDown size={15} />
         </label>
@@ -334,7 +366,9 @@ export default function ArtisanMediaLibraryPage() {
             <article className="artisan-media-card" key={`${item.type}-${item.id}`}>
               <MediaPreview media={item} onOpen={() => setSelectedMedia(item)} compact={viewMode === "list"} />
               <div className="artisan-media-card-content">
-                <span className="artisan-media-category">{item.category || "Tư liệu nghệ nhân"}</span>
+                <span className="artisan-media-category">
+                  {mediaCategoryLabel(item)}
+                </span>
                 <h3>{mediaTitle(item)}</h3>
                 <div className="artisan-media-card-meta">
                   <span><CalendarDays size={14} />{formatUploadDate(item.uploaded_at)}</span>
@@ -427,13 +461,24 @@ export default function ArtisanMediaLibraryPage() {
           <section className="artisan-media-viewer" role="dialog" aria-modal="true" aria-labelledby="artisan-media-viewer-title">
             <header>
               <div>
-                <span>{selectedMedia.category || "Tư liệu nghệ nhân"}</span>
+                <span>
+                  {mediaCategoryLabel(selectedMedia)}
+                </span>
                 <h2 id="artisan-media-viewer-title">{mediaTitle(selectedMedia)}</h2>
               </div>
               <button type="button" aria-label="Đóng" onClick={() => setSelectedMedia(null)}><X size={20} /></button>
             </header>
             {selectedMedia.type === "video" ? (
-              <video src={selectedMedia.url} controls autoPlay preload="metadata" />
+              selectedYouTubeVideoId ? (
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(selectedYouTubeVideoId)}`}
+                  title={mediaTitle(selectedMedia)}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              ) : (
+                <video src={selectedMedia.url} controls autoPlay preload="metadata" />
+              )
             ) : (
               <img src={selectedMedia.url} alt={mediaTitle(selectedMedia)} />
             )}

@@ -93,6 +93,7 @@ app.use("/api/experiences", require("./routes/experienceRoutes"));
 app.use("/api/bookings", require("./routes/bookingRoutes"));
 app.use("/api/products", require("./routes/productRoutes"));
 app.use("/api/artisan/stories", require("./routes/artisanStoryRoutes"));
+app.use("/api/tourist/profile", require("./routes/touristProfileRoutes"));
 app.use("/api/tourist", require("./routes/touristContentRoutes"));
 app.use("/api/admin/accounts", require("./routes/adminAccountRoutes"));
 app.use("/api/admin/profile", require("./routes/adminArtisanProfileRoutes"));

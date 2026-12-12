@@ -68,22 +68,24 @@ const authController = {
       const tableName = await resolveAccountTable();
       const result = tableName === "accounts"
         ? await pool.query(
-          `SELECT craft_id AS id, craft_name AS name
+          `SELECT craft_id AS id, craft_name AS name, NULL::text AS category
            FROM traditional_crafts
            ORDER BY craft_name`
         )
         : await pool.query(
-          `SELECT ma_nghe AS id, ten_nghe AS name
+          `SELECT ma_nghe AS id, ten_nghe AS name, coalesce(danh_muc_nghe, '') AS category
            FROM nghe_truyen_thong
            ORDER BY ten_nghe`
         );
 
-      const hasOtherCraft = result.rows.some(
+      const otherCrafts = result.rows.filter(
         (craft) => typeof craft.name === "string" && craft.name.trim().toLowerCase() === "khác"
       );
-      const crafts = hasOtherCraft
+      const hasCategorizedOtherCraft = otherCrafts.some((craft) => craft.category === "Khác");
+      const canAddGenericOtherCraft = otherCrafts.length === 0 || otherCrafts.some((craft) => !craft.category);
+      const crafts = hasCategorizedOtherCraft || !canAddGenericOtherCraft
         ? result.rows
-        : [...result.rows, { id: "other", name: "Khác" }];
+        : [...result.rows, { id: "other", name: "Khác", category: "Khác" }];
 
       return res.status(200).json({ success: true, data: crafts });
     } catch (error) {
@@ -186,6 +188,7 @@ const authController = {
     const craftId = typeof req.body.craftId === "string" || typeof req.body.craftId === "number"
       ? String(req.body.craftId)
       : "";
+    const category = typeof req.body.category === "string" ? req.body.category.trim() : "";
     const isOtherCraft = craftId === "other";
 
     if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
@@ -199,6 +202,9 @@ const authController = {
     }
     if (!isOtherCraft && (!/^[1-9]\d*$/.test(craftId) || !Number.isSafeInteger(Number(craftId)))) {
       return res.status(400).json({ success: false, message: "Vui lòng chọn nghề truyền thống hợp lệ." });
+    }
+    if (!category || category.length > 150) {
+      return res.status(400).json({ success: false, message: "Lĩnh vực nghề đã chọn không hợp lệ." });
     }
     if (!process.env.JWT_SECRET) {
       return next(new Error("JWT_SECRET chưa được cấu hình."));
@@ -214,30 +220,24 @@ const authController = {
 
       const tableName = await resolveAccountTable(client);
       const isLegacyTable = tableName === "accounts";
-      const craftResult = isOtherCraft
-        ? isLegacyTable
-          ? await client.query(
-            `INSERT INTO traditional_crafts (craft_name)
-             VALUES ('Khác')
-             ON CONFLICT (craft_name) DO UPDATE SET craft_name = EXCLUDED.craft_name
-             RETURNING craft_id`
-          )
-          : await client.query(
-            `INSERT INTO nghe_truyen_thong (ten_nghe)
-             VALUES ('Khác')
-             ON CONFLICT (ten_nghe) DO UPDATE SET ten_nghe = EXCLUDED.ten_nghe
-             RETURNING ma_nghe`
-          )
-        : isLegacyTable
+      let selectedCraftId = null;
+      if (!isOtherCraft) {
+        const craftResult = isLegacyTable
           ? await client.query("SELECT craft_id FROM traditional_crafts WHERE craft_id = $1", [craftId])
-          : await client.query("SELECT ma_nghe FROM nghe_truyen_thong WHERE ma_nghe = $1", [craftId]);
+          : await client.query("SELECT ma_nghe, danh_muc_nghe AS category FROM nghe_truyen_thong WHERE ma_nghe = $1", [craftId]);
 
-      if (!craftResult.rowCount) {
-        await client.query("ROLLBACK");
-        transactionStarted = false;
-        return res.status(400).json({ success: false, message: "Nghề truyền thống đã chọn không còn tồn tại." });
+        if (!craftResult.rowCount) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return res.status(400).json({ success: false, message: "Nghề truyền thống đã chọn không còn tồn tại." });
+        }
+        if (!isLegacyTable && craftResult.rows[0].category !== category) {
+          await client.query("ROLLBACK");
+          transactionStarted = false;
+          return res.status(400).json({ success: false, message: "Lĩnh vực không khớp với nghề trong danh mục." });
+        }
+        selectedCraftId = craftResult.rows[0].craft_id ?? craftResult.rows[0].ma_nghe;
       }
-      const selectedCraftId = craftResult.rows[0].craft_id ?? craftResult.rows[0].ma_nghe;
 
       const accountResult = isLegacyTable
         ? await client.query(
@@ -259,16 +259,20 @@ const authController = {
 
       if (isLegacyTable) {
         await client.query("INSERT INTO artisans (artisan_id) VALUES ($1)", [artisanId]);
-        await client.query(
-          "INSERT INTO artisan_crafts (artisan_id, craft_id) VALUES ($1, $2)",
-          [artisanId, selectedCraftId]
-        );
+        if (selectedCraftId) {
+          await client.query(
+            "INSERT INTO artisan_crafts (artisan_id, craft_id) VALUES ($1, $2)",
+            [artisanId, selectedCraftId]
+          );
+        }
       } else {
         await client.query("INSERT INTO nghe_nhan (ma_nn) VALUES ($1)", [artisanId]);
-        await client.query(
-          "INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe) VALUES ($1, $2)",
-          [artisanId, selectedCraftId]
-        );
+        if (selectedCraftId) {
+          await client.query(
+            "INSERT INTO nghe_nhan_nghe (ma_nn, ma_nghe) VALUES ($1, $2)",
+            [artisanId, selectedCraftId]
+          );
+        }
       }
 
       // Cùng giao dịch với tài khoản và hồ sơ nghệ nhân để tránh thiếu thông báo khi đăng ký.
@@ -372,6 +376,78 @@ const authController = {
       });
     } catch (error) {
       return next(error);
+    }
+  },
+
+  async deleteAdminAccount(req, res, next) {
+    if (!/^[1-9]\d*$/.test(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Mã tài khoản không hợp lệ." });
+    }
+    if (String(req.params.id) === String(req.user.id)) {
+      return res.status(403).json({ success: false, message: "Không thể xóa tài khoản quản trị đang đăng nhập." });
+    }
+
+    let client;
+    let transactionStarted = false;
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+      transactionStarted = true;
+      const tableName = await resolveAccountTable(client);
+      const accountResult = tableName === "accounts"
+        ? await client.query(
+          "SELECT lower(role) AS role FROM accounts WHERE account_id = $1 FOR UPDATE",
+          [req.params.id]
+        )
+        : await client.query(
+          "SELECT lower(vai_tro) AS role FROM tai_khoan WHERE ma_tk = $1 FOR UPDATE",
+          [req.params.id]
+        );
+
+      if (!accountResult.rowCount) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
+      }
+      if (["admin", "quan_tri", "administrator"].includes(accountResult.rows[0].role)) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return res.status(403).json({ success: false, message: "Không thể xóa tài khoản có vai trò quản trị viên." });
+      }
+
+      const deleted = tableName === "accounts"
+        ? await client.query(
+          "DELETE FROM accounts WHERE account_id = $1 RETURNING account_id",
+          [req.params.id]
+        )
+        : await client.query(
+          "DELETE FROM tai_khoan WHERE ma_tk = $1 RETURNING ma_tk",
+          [req.params.id]
+        );
+      if (!deleted.rowCount) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+        return res.status(404).json({ success: false, message: "Không tìm thấy tài khoản." });
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+      return res.status(200).json({ success: true, message: "Đã xóa tài khoản vĩnh viễn." });
+    } catch (error) {
+      if (transactionStarted && client) {
+        await client.query("ROLLBACK").catch((rollbackError) => {
+          console.error("Không thể hoàn tác xóa tài khoản:", rollbackError);
+        });
+      }
+      if (error.code === "23503") {
+        return res.status(409).json({
+          success: false,
+          message: "Không thể xóa tài khoản vì còn dữ liệu liên kết không cho phép xóa.",
+        });
+      }
+      return next(error);
+    } finally {
+      if (client) client.release();
     }
   },
 

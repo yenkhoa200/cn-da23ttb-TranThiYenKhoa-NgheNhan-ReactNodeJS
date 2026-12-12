@@ -2067,6 +2067,67 @@ body {
   font-size: 14px;
 }
 
+.public-homepage .public-auth-actions {
+  gap: 10px;
+}
+
+.public-homepage .public-auth-link {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 1px solid #e8d9cc;
+  border-radius: 50%;
+  color: #82523a;
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+
+.public-homepage .public-auth-register {
+  border-color: #a34f32;
+  background: #a34f32;
+  color: #fff;
+}
+
+.public-homepage .public-auth-link:hover,
+.public-homepage .public-auth-link:focus-visible {
+  border-color: #a34f32;
+  background: #f7eee8;
+  color: #a34f32;
+}
+
+.public-homepage .public-auth-register:hover,
+.public-homepage .public-auth-register:focus-visible {
+  background: #873d26;
+  color: #fff;
+}
+
+.public-homepage .public-auth-tooltip {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 9px);
+  left: 50%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #342b25;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -3px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.public-homepage .public-auth-link:hover .public-auth-tooltip,
+.public-homepage .public-auth-link:focus-visible .public-auth-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 .public-homepage .hero-slide-overlay h2 {
   font-size: clamp(36px, 4vw, 44px);
 }
@@ -2609,5 +2670,276 @@ body {
 
   .public-homepage .slider-arrow {
     display: none;
+  }
+}
+
+/* Keep homepage card typography readable and consistent in Vietnamese. */
+.public-homepage .section {
+  font-family: var(--font-sans);
+}
+
+.public-homepage .section-heading .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.public-homepage .section-heading p,
+.public-homepage .craft-info p,
+.public-homepage .artisan-place,
+.public-homepage .activity-location,
+.public-homepage .story-feature p {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.public-homepage .craft-info h3,
+.public-homepage .artisan-content h3,
+.public-homepage .product-info h3,
+.public-homepage .activity-content h3 {
+  font-family: var(--font-sans);
+  font-size: clamp(19px, 1.5vw, 22px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.public-homepage .story-feature h3,
+.public-homepage .story-content h3 {
+  font-family: var(--font-sans);
+  font-size: clamp(19px, 1.5vw, 22px);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.public-homepage .craft-card .image-tag,
+.public-homepage .story-feature .story-tag,
+.public-homepage .story-side-card .story-tag,
+.public-homepage .product-info > span:first-child {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.public-homepage .outline-button,
+.public-homepage .activity-bottom .button,
+.public-homepage .story-feature .read-more {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .public-homepage .section-heading p,
+  .public-homepage .craft-info p,
+  .public-homepage .artisan-place,
+  .public-homepage .activity-location,
+  .public-homepage .story-feature p {
+    font-size: 15px;
+  }
+
+  .public-homepage .craft-info h3,
+  .public-homepage .artisan-content h3,
+  .public-homepage .product-info h3,
+  .public-homepage .story-feature h3,
+  .public-homepage .story-content h3,
+  .public-homepage .activity-content h3 {
+    font-size: 19px;
+  }
+
+  .public-homepage .outline-button,
+  .public-homepage .activity-bottom .button,
+  .public-homepage .story-feature .read-more {
+    font-size: 15px;
+  }
+}
+
+/* Single-row 3-card carousels for HomePage content sections. */
+.public-homepage .carousel-shell {
+  position: relative;
+}
+
+.public-homepage .carousel-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 36px) / 3);
+  grid-template-columns: none;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.public-homepage .carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.public-homepage .carousel-track > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.public-homepage .artisan-card,
+.public-homepage .activity-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.public-homepage .artisan-content,
+.public-homepage .activity-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.public-homepage .outline-button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.public-homepage .activity-bottom {
+  margin-top: auto;
+}
+
+.public-homepage .story-card {
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 2px;
+  background: #fffdf9;
+  box-shadow: none;
+}
+
+.public-homepage .story-card > img {
+  height: 215px;
+  transition: transform 0.35s;
+}
+
+.public-homepage .story-card:hover > img {
+  transform: scale(1.04);
+}
+
+.public-homepage .story-card .story-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px 16px 16px;
+}
+
+.public-homepage .story-card .story-tag {
+  color: var(--terracotta);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.public-homepage .story-card h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 0;
+  margin: 6px 0 8px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.public-homepage .story-card p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.public-homepage .story-card .read-more {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #eee0d7;
+  color: var(--terracotta);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.public-homepage .carousel-arrow {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #e4d4ca;
+  border-radius: 50%;
+  background: rgba(255, 253, 249, 0.96);
+  color: var(--terracotta);
+  box-shadow: 0 6px 18px rgba(45, 30, 20, 0.14);
+  transform: translateY(-50%);
+  transition: background 0.2s, color 0.2s, border-color 0.2s, opacity 0.2s, transform 0.2s;
+}
+
+.public-homepage .carousel-arrow-prev {
+  left: -21px;
+}
+
+.public-homepage .carousel-arrow-next {
+  right: -21px;
+}
+
+.public-homepage .carousel-arrow:hover:not(:disabled),
+.public-homepage .carousel-arrow:focus-visible:not(:disabled) {
+  border-color: var(--terracotta);
+  background: var(--terracotta);
+  color: #fff;
+  transform: translateY(-50%) scale(1.05);
+}
+
+.public-homepage .carousel-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.public-homepage .section-green .carousel-arrow {
+  border-color: rgba(247, 241, 232, 0.35);
+  background: rgba(255, 250, 244, 0.95);
+  color: #263a30;
+}
+
+.public-homepage .section-green .carousel-arrow:hover:not(:disabled),
+.public-homepage .section-green .carousel-arrow:focus-visible:not(:disabled) {
+  border-color: #e4d7b6;
+  background: #e4d7b6;
+  color: #263a30;
+}
+
+@media (max-width: 980px) {
+  .public-homepage .carousel-track {
+    grid-auto-columns: calc((100% - 18px) / 2);
+  }
+}
+
+@media (max-width: 760px) {
+  .public-homepage .carousel-arrow {
+    width: 36px;
+    height: 36px;
+  }
+
+  .public-homepage .carousel-arrow-prev {
+    left: 6px;
+  }
+
+  .public-homepage .carousel-arrow-next {
+    right: 6px;
+  }
+}
+
+@media (max-width: 620px) {
+  .public-homepage .carousel-track {
+    grid-auto-columns: 100%;
   }
 }

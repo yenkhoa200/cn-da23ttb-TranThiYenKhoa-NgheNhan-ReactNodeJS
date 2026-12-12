@@ -26,6 +26,9 @@ const adminAccountService = {
     method: "PUT",
     body: { status },
   }),
+  deleteAccount: (id) => request(`/${id}`, {
+    method: "DELETE",
+  }),
 };
 
 export default adminAccountService;

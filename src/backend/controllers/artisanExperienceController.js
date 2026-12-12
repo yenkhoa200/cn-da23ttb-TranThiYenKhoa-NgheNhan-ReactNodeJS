@@ -19,14 +19,17 @@ async function resolveCraftId(client, artisanId, craftId, craftName) {
   if (craftId !== null) {
     const exists = isLegacySchema
       ? await client.query(
-        "SELECT 1 FROM artisan_crafts WHERE artisan_id = $1 AND craft_id = $2",
-        [artisanId, craftId]
+        `SELECT 1 FROM traditional_crafts
+         WHERE craft_id = $1
+           AND lower(coalesce(activity_status, '')) IN ('active', 'hoat_dong', 'dang_hoat_dong')`,
+        [craftId]
       )
       : await client.query(
-        "SELECT 1 FROM nghe_nhan_nghe WHERE ma_nn = $1 AND ma_nghe = $2",
-        [artisanId, craftId]
+        `SELECT 1 FROM nghe_truyen_thong
+         WHERE ma_nghe = $1 AND trang_thai_hoat_dong = 'hoat_dong'`,
+        [craftId]
       );
-    if (!exists.rowCount) throw new Error("Nghề này chưa được thêm vào hồ sơ nghệ nhân.");
+    if (!exists.rowCount) throw new Error("Nghề này không có trong danh sách nghề đang hoạt động.");
     return craftId;
   }
 
@@ -129,6 +132,14 @@ const artisanExperienceController = {
                 hd.ten_hd AS title, nt.ten_nghe AS category,
                 tk.ho_ten AS artisan,
                 hd.mo_ta_hd AS description, hd.dia_diem_to_chuc AS place,
+        coalesce(
+          ln.tinh_thanh_pho,
+          nullif(trim(split_part(
+            hd.dia_diem_to_chuc,
+            ',',
+            array_length(string_to_array(hd.dia_diem_to_chuc, ','), 1)
+          )), '')
+        ) AS province,
                 hd.thoi_luong_phut AS duration, hd.sl_tham_gia_max AS max_participants,
                 hd.thoi_gian_to_chuc AS schedule,
                 hd.yeu_cau_tham_gia AS requirements,
@@ -136,7 +147,9 @@ const artisanExperienceController = {
                   (
                     SELECT pt.duong_dan_tep
                     FROM da_phuong_tien pt
-                    WHERE pt.ma_hd = hd.ma_hd AND pt.loai_tu_lieu = 'hinh_anh'
+                    WHERE pt.ma_hd = hd.ma_hd
+                      AND pt.loai_tu_lieu = 'hinh_anh'
+                      AND pt.trang_thai_hien_thi
                     ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
                     LIMIT 1
                   ),
@@ -144,11 +157,14 @@ const artisanExperienceController = {
                     SELECT avatar.duong_dan_tep
                     FROM da_phuong_tien avatar
                     WHERE avatar.ma_pt = tk.ma_pt_anh_dai_dien
+                      AND avatar.trang_thai_hien_thi
                   ),
                   (
                     SELECT pt.duong_dan_tep
                     FROM da_phuong_tien pt
-                    WHERE pt.ma_nn = tk.ma_tk AND pt.loai_tu_lieu = 'hinh_anh'
+                    WHERE pt.ma_nn = tk.ma_tk
+                      AND pt.loai_tu_lieu = 'hinh_anh'
+                      AND pt.trang_thai_hien_thi
                     ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC
                     LIMIT 1
                   )
@@ -161,13 +177,14 @@ const artisanExperienceController = {
                     'caption', pt.chu_thich
                   ) ORDER BY pt.ngay_tai_len DESC, pt.ma_pt DESC)
                   FROM da_phuong_tien pt
-                  WHERE pt.ma_hd = hd.ma_hd
+                  WHERE pt.ma_hd = hd.ma_hd AND pt.trang_thai_hien_thi
                 ), '[]'::json) AS media
          FROM hoat_dong_trai_nghiem hd
          JOIN tai_khoan tk ON tk.ma_tk = hd.ma_nn
            AND tk.vai_tro = 'nghe_nhan'
            AND tk.trang_thai_tk = 'hoat_dong'
          LEFT JOIN nghe_truyen_thong nt ON nt.ma_nghe = hd.ma_nghe
+         LEFT JOIN lang_nghe ln ON ln.ma_ln = hd.ma_ln
          WHERE hd.trang_thai_hd = 'dang_mo'
          ORDER BY hd.ngay_tao DESC, hd.ma_hd DESC`
       );

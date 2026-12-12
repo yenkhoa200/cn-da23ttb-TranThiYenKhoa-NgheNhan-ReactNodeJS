@@ -4,16 +4,18 @@ import {
   CalendarDays,
   ChevronDown,
   Heart,
+  LogIn,
   LogOut,
   Settings,
   UserRound,
+  UserRoundPlus,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import logoImg from "../../assets/icons/logo_v1.png";
 import { ROUTES } from "../../routes/path.js";
 
 const navigation = [
-  { label: "Trang chủ", to: ROUTES.TOURIST, view: "home" },
+  { label: "Trang chủ", to: ROUTES.HOME, touristTo: ROUTES.TOURIST, view: "home" },
   { label: "Nghệ nhân", to: "/tourist/artisans", view: "artisans" },
   { label: "Làng nghề", to: "/tourist/crafts", view: "crafts" },
   { label: "Nghề truyền thống", to: "/tourist/traditional-crafts", view: "traditional-crafts" },
@@ -63,10 +65,12 @@ export default function TouristHeader({
     };
   }, [headerPanel]);
 
+  const homeRoute = isTourist ? ROUTES.TOURIST : ROUTES.HOME;
+
   return (
-    <header className="tourist-header">
-      <Link className="tourist-brand" to={ROUTES.TOURIST} aria-label="Tinh Hoa Việt - Trang chủ">
-        <img src={logoImg} alt="" className="tourist-brand-logo" />
+    <header className={`tourist-header${!isTourist ? " tourist-guest-header" : ""}`}>
+      <Link className="tourist-brand" to={homeRoute} aria-label="Tinh Hoa Việt - Trang chủ">
+        <img src={logoImg} alt={!isTourist ? "Tinh Hoa Việt Logo" : ""} className="tourist-brand-logo" />
         <span><strong>Tinh Hoa Việt</strong><small>Nền tảng di sản - Tinh hoa tương lai</small></span>
       </Link>
       <nav className="tourist-nav" aria-label="Điều hướng chính">
@@ -82,7 +86,7 @@ export default function TouristHeader({
           return (
             <Link
               className={isCurrent ? "is-current" : ""}
-              to={item.to}
+              to={isTourist && item.touristTo ? item.touristTo : item.to}
               key={item.label}
               aria-current={isCurrent ? "page" : undefined}
             >
@@ -91,7 +95,20 @@ export default function TouristHeader({
           );
         })}
       </nav>
-      <div className="tourist-header-actions" ref={headerActionsRef}>
+      <div className={`tourist-header-actions${!isTourist ? " is-guest" : ""}`} ref={headerActionsRef}>
+        {!isTourist ? (
+          <>
+            <Link className="tourist-icon-button tourist-guest-auth-link" to={ROUTES.LOGIN} state={{ accountType: "visitor" }} aria-label="Đăng nhập">
+              <LogIn size={20} aria-hidden="true" />
+              <span className="tourist-auth-tooltip" aria-hidden="true">Đăng nhập</span>
+            </Link>
+            <Link className="tourist-icon-button tourist-guest-auth-link tourist-guest-auth-register" to={ROUTES.REGISTER} aria-label="Đăng ký">
+              <UserRoundPlus size={20} aria-hidden="true" />
+              <span className="tourist-auth-tooltip" aria-hidden="true">Đăng ký</span>
+            </Link>
+          </>
+        ) : (
+          <>
         <Link
           className="tourist-icon-button"
           to={isTourist ? ROUTES.TOURIST_BOOKINGS : ROUTES.LOGIN}
@@ -201,6 +218,8 @@ export default function TouristHeader({
             </section>
           )}
         </div>
+          </>
+        )}
       </div>
     </header>
   );

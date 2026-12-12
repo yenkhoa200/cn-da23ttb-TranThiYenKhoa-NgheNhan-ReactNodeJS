@@ -662,6 +662,16 @@
   object-fit: contain;
 }
 
+.artisan-media-viewer > iframe {
+  display: block;
+  width: 100%;
+  height: min(68vh, 506px);
+  min-height: 220px;
+  border: 0;
+  border-radius: 8px;
+  background: #171a17;
+}
+
 .artisan-media-viewer > p {
   display: flex;
   align-items: center;

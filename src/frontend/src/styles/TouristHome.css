@@ -1101,6 +1101,53 @@
   object-fit: cover;
 }
 
+.tourist-profile-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+}
+
+.tourist-profile-sidebar .tourist-profile-avatar {
+  margin-bottom: 0;
+}
+
+.tourist-profile-avatar-camera {
+  position: absolute;
+  right: -18px;
+  bottom: -18px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #315d48;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.tourist-profile-avatar-camera:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.tourist-profile-avatar-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.tourist-avatar-uploading {
+  color: #315d48;
+  font-size: 10px;
+}
+
 .tourist-profile-intro h2 {
   margin: 4px 0 2px;
   color: #344535;
@@ -3037,12 +3084,78 @@
   gap: 9px;
 }
 
+.tourist-page .tourist-header-actions.is-guest {
+  gap: 10px;
+}
+
 .tourist-page .tourist-header .tourist-icon-button {
   position: relative;
   width: 39px;
   height: 39px;
   border: 1px solid #eeece5;
   background: #fff;
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-link {
+  border-color: #e8d9cc;
+  color: #82523a;
+  transition: color 0.2s, background-color 0.2s, border-color 0.2s;
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-link:hover,
+.tourist-page .tourist-header .tourist-guest-auth-link:focus-visible {
+  border-color: #a34f32;
+  background: #f7eee8;
+  color: #a34f32;
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-register {
+  border-color: #a34f32;
+  background: #a34f32;
+  color: #fff;
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-register:hover,
+.tourist-page .tourist-header .tourist-guest-auth-register:focus-visible {
+  border-color: #873d26;
+  background: #873d26;
+  color: #fff;
+}
+
+.tourist-page .tourist-header .tourist-auth-tooltip {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 9px);
+  left: 50%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: #342b25;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -3px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-register .tourist-auth-tooltip {
+  right: 0;
+  left: auto;
+  transform: translateY(-3px);
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-link:hover .tourist-auth-tooltip,
+.tourist-page .tourist-header .tourist-guest-auth-link:focus-visible .tourist-auth-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tourist-page .tourist-header .tourist-guest-auth-register:hover .tourist-auth-tooltip,
+.tourist-page .tourist-header .tourist-guest-auth-register:focus-visible .tourist-auth-tooltip {
+  transform: translateY(0);
 }
 
 .tourist-page .tourist-header .tourist-saved-shortcut {
@@ -6312,13 +6425,13 @@
 
   .tourist-account-summary strong,
   .tourist-notification-popover > strong {
-    color: #302820;
+    color: #000;
     font-size: 13px;
   }
 
   .tourist-account-summary span {
     overflow: hidden;
-    color: #85796c;
+    color: #000;
     font-size: 11px;
     text-overflow: ellipsis;
   }
@@ -6334,7 +6447,7 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: #51463b;
+    color: #000;
     font-size: 12px;
     text-align: left;
   }
@@ -6342,11 +6455,11 @@
   .tourist-account-popover > a:hover,
   .tourist-account-popover > button:hover {
     background: #f8f3ea;
-    color: #a34f32;
+    color: #000;
   }
 
   .tourist-account-popover > button {
-    color: #a34f32;
+    color: #000;
   }
 
   .tourist-notification-popover p {
@@ -13639,4 +13752,255 @@
   .tourist-culture-category-read
 ):hover {
   color: #fff !important;
+}
+
+/* Guest navbar matches HomePage (.public-homepage .site-header) across viewports. */
+.tourist-page .tourist-header.tourist-guest-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: 60px;
+  padding: 0 3.2%;
+  gap: 18px;
+  border: 0;
+  border-bottom: 1px solid #efe3dc;
+  background: #fffdf9;
+  backdrop-filter: none;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-brand {
+  gap: 10px;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-brand-logo {
+  width: 68px !important;
+  height: 68px;
+  flex: 0 0 68px;
+  object-fit: contain;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-brand strong {
+  color: #a64f32;
+  font-family: "Lora", Georgia, serif;
+  font-size: 28px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-nav {
+  min-width: 0;
+  flex: 1;
+  justify-content: center;
+  gap: clamp(13px, 2.2vw, 34px);
+  margin: 0 8px;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-nav a {
+  padding: 20px 0 17px;
+  border-bottom: 2px solid transparent;
+  color: #2f302b;
+  font-family: "Be Vietnam Pro", "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-nav a:hover,
+.tourist-page .tourist-header.tourist-guest-header .tourist-nav a.is-current,
+.tourist-page .tourist-header.tourist-guest-header .tourist-nav a[aria-current="page"] {
+  border-bottom-color: #a34f32;
+  color: #a34f32;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-header-actions.is-guest {
+  gap: 10px;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-link {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border: 1px solid #e8d9cc;
+  background: transparent;
+  color: #82523a;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-link:hover,
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-link:focus-visible {
+  border-color: #a34f32;
+  background: #f7eee8;
+  color: #a34f32;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-register {
+  border-color: #a34f32;
+  background: #a34f32;
+  color: #fff;
+}
+
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-register:hover,
+.tourist-page .tourist-header.tourist-guest-header .tourist-guest-auth-register:focus-visible {
+  border-color: #873d26;
+  background: #873d26;
+  color: #fff;
+}
+
+@media (max-width: 1050px) {
+  .tourist-page .tourist-header.tourist-guest-header {
+    flex-wrap: wrap;
+    padding: 12px 4%;
+    gap: 8px 14px;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-brand {
+    gap: 8px;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-brand-logo {
+    width: 58px !important;
+    height: 58px;
+    flex-basis: 58px;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-nav {
+    position: static;
+    order: 3;
+    width: 100%;
+    flex: 0 0 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: clamp(13px, 2.2vw, 34px);
+    margin: 0;
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-nav a {
+    padding: 8px 0;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .tourist-page .tourist-header.tourist-guest-header .tourist-brand strong {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .tourist-page .tourist-header.tourist-guest-header .tourist-brand-logo {
+    width: 50px !important;
+    height: 50px;
+    flex-basis: 50px;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-brand strong {
+    font-size: 22px;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-header-actions.is-guest {
+    margin-left: auto;
+  }
+
+  .tourist-page .tourist-header.tourist-guest-header .tourist-nav a {
+    font-size: 15px;
+  }
+}
+
+/* Single-row 3-card carousels for TouristLanding sections. */
+.tourist-home-shell .carousel-shell {
+  position: relative;
+}
+
+.tourist-home-shell .tourist-home-feature-grid.carousel-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 40px) / 3);
+  grid-template-columns: none;
+  gap: 20px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.tourist-home-shell .tourist-home-feature-grid.carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.tourist-home-shell .tourist-home-feature-grid.carousel-track > * {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.tourist-home-shell .carousel-arrow {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid #e4d7c6;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  color: #354c3f;
+  box-shadow: 0 6px 18px rgba(48, 40, 32, 0.14);
+  transform: translateY(-50%);
+  transition: background 0.2s, color 0.2s, border-color 0.2s, opacity 0.2s, transform 0.2s;
+}
+
+.tourist-home-shell .carousel-arrow-prev {
+  left: -20px;
+}
+
+.tourist-home-shell .carousel-arrow-next {
+  right: -20px;
+}
+
+.tourist-home-shell .carousel-arrow:hover:not(:disabled),
+.tourist-home-shell .carousel-arrow:focus-visible:not(:disabled) {
+  border-color: #a34f32;
+  background: #a34f32;
+  color: #fff;
+  transform: translateY(-50%) scale(1.05);
+}
+
+.tourist-home-shell .carousel-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+@media (max-width: 900px) {
+  .tourist-home-shell .tourist-home-feature-grid.carousel-track {
+    grid-auto-columns: calc((100% - 14px) / 2);
+    gap: 14px;
+  }
+
+  .tourist-home-shell .carousel-arrow {
+    width: 36px;
+    height: 36px;
+  }
+
+  .tourist-home-shell .carousel-arrow-prev {
+    left: 6px;
+  }
+
+  .tourist-home-shell .carousel-arrow-next {
+    right: 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  .tourist-home-shell .tourist-home-feature-grid.carousel-track {
+    grid-auto-columns: 100%;
+  }
 }

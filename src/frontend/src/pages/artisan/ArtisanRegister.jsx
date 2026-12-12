@@ -18,6 +18,7 @@ import {
   getArtisanCraftOptions,
   registerArtisan,
 } from "../../services/authService.js";
+import craftCategories from "../../utils/craftCategories.js";
 
 export default function ArtisanRegister() {
   const navigate = useNavigate();
@@ -26,9 +27,16 @@ export default function ArtisanRegister() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [crafts, setCrafts] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedCraftId, setSelectedCraftId] = useState("");
   const [isLoadingCrafts, setIsLoadingCrafts] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const availableCrafts = crafts.filter((craft) => (
+    craft.category === selectedCategory
+      && String(craft.id) !== "other"
+      && String(craft.name || "").trim().toLowerCase() !== "khác"
+  ));
 
   useEffect(() => {
     let active = true;
@@ -65,13 +73,16 @@ export default function ArtisanRegister() {
         phone: formData.get("phone"),
         password,
         craftId: formData.get("craftId"),
+        category: formData.get("category"),
       });
       navigate(ROUTES.ARTISAN_LOGIN, {
         replace: true,
         state: {
           notice: {
             type: "success",
-            message: "Đăng ký thành công. Vui lòng đăng nhập bằng tài khoản nghệ nhân vừa tạo.",
+            message: selectedCraftId === "other"
+              ? "Đăng ký thành công. Sau khi đăng nhập, vào Quản lý nghề truyền thống để gửi đề nghị bổ sung nghề cho Admin xét duyệt."
+              : "Đăng ký thành công. Vui lòng đăng nhập bằng tài khoản nghệ nhân vừa tạo.",
           },
         },
       });
@@ -170,25 +181,61 @@ export default function ArtisanRegister() {
               </label>
 
               <label className="input-group">
-                <span>Nghề truyền thống đang theo đuổi</span>
+                <span>Lĩnh vực nghề đang theo đuổi</span>
+                <div className="input-box">
+                  <Hammer className="field-icon" size={15} aria-hidden="true" />
+                  <select
+                    className="artisan-craft-select"
+                    name="category"
+                    value={selectedCategory}
+                    onChange={(event) => {
+                      setSelectedCategory(event.target.value);
+                      setSelectedCraftId("");
+                    }}
+                    disabled={isLoadingCrafts}
+                    required
+                  >
+                    <option value="" disabled>
+                      {isLoadingCrafts ? "Đang tải danh sách lĩnh vực..." : "Chọn lĩnh vực nghề..."}
+                    </option>
+                    {craftCategories.map((category) => (
+                      <option value={category} key={category}>{category}</option>
+                    ))}
+                  </select>
+                </div>
+              </label>
+
+              <label className="input-group">
+                <span>Nghề truyền thống trong lĩnh vực đã chọn</span>
                 <div className="input-box">
                   <Hammer className="field-icon" size={15} aria-hidden="true" />
                   <select
                     className="artisan-craft-select"
                     name="craftId"
-                    defaultValue=""
-                    disabled={isLoadingCrafts || !crafts.length}
+                    value={selectedCraftId}
+                    onChange={(event) => setSelectedCraftId(event.target.value)}
+                    disabled={isLoadingCrafts || !selectedCategory}
                     required
                   >
                     <option value="" disabled>
-                      {isLoadingCrafts ? "Đang tải danh sách nghề..." : "Chọn nghề truyền thống..."}
+                      {!selectedCategory
+                        ? "Chọn lĩnh vực trước..."
+                        : availableCrafts.length
+                          ? "Chọn nghề truyền thống..."
+                          : "Chưa có nghề trong lĩnh vực này; chọn Khác để gửi đề nghị"}
                     </option>
-                    {crafts.map((craft) => (
+                    {availableCrafts.map((craft) => (
                       <option value={craft.id} key={craft.id}>{craft.name}</option>
                     ))}
+                    <option value="other">Khác</option>
                   </select>
                 </div>
               </label>
+              {selectedCraftId === "other" && (
+                <p className="auth-status" role="status">
+                  Bạn có thể hoàn tất đăng ký. Sau khi đăng nhập, gửi đề nghị thêm nghề tại trang Quản lý nghề truyền thống để Admin xét duyệt.
+                </p>
+              )}
 
               <label className="input-group">
                 <span>Mật khẩu</span>
@@ -238,7 +285,7 @@ export default function ArtisanRegister() {
                 </div>
               </label>
 
-              <button type="submit" className="submit-btn" disabled={isSubmitting || isLoadingCrafts || !crafts.length}>
+              <button type="submit" className="submit-btn" disabled={isSubmitting || isLoadingCrafts || !selectedCraftId}>
                 {isSubmitting ? "Đang tạo tài khoản..." : "Đăng ký"} <ArrowRight size={16} />
               </button>
             </form>

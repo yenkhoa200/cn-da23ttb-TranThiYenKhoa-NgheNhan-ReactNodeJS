@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Camera, Trash2 } from "lucide-react";
 import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
-import { ROUTES } from "../../routes/path.js";
 import artisanProfileService, { getProfileImageUrl } from "../../services/artisanProfileService.js";
 import "../../styles/ArtisanProfile.css";
 
@@ -19,6 +17,9 @@ const emptyProfile = {
   qua_trinh_lam_nghe: "",
   lang_nghe_mo_ta: "",
   lang_nghe: "",
+  linh_vuc_nghe: "",
+  nghe_truyen_thong_id: "",
+  nghe_truyen_thong_options: [],
   nghe_truyen_thong: "",
   hoat_dong_trai_nghiem_mo_ta: "",
   hoat_dong: [],
@@ -37,9 +38,20 @@ function normalizeCraftNames(value) {
 }
 
 function mergeProfile(savedProfile) {
+  const craftOptions = Array.isArray(savedProfile.nghe_truyen_thong_options)
+    ? savedProfile.nghe_truyen_thong_options
+    : [];
+  const selectedCraftId = savedProfile.nghe_truyen_thong_id
+    || craftOptions[0]?.id
+    || "";
+  const selectedCraft = craftOptions.find((craft) => String(craft.id) === String(selectedCraftId));
+
   return {
     ...emptyProfile,
     ...savedProfile,
+    nghe_truyen_thong_id: String(selectedCraftId),
+    nghe_truyen_thong_options: craftOptions,
+    linh_vuc_nghe: selectedCraft?.category || savedProfile.linh_vuc_nghe || "",
     nghe_truyen_thong: normalizeCraftNames(savedProfile.nghe_truyen_thong),
   };
 }
@@ -105,7 +117,20 @@ export default function ArtisanProfile() {
 
   const updateField = (event) => {
     const { name, value } = event.target;
-    setProfile((current) => ({ ...current, [name]: value }));
+    setProfile((current) => {
+      if (name !== "nghe_truyen_thong_id") {
+        return { ...current, [name]: value };
+      }
+
+      const selectedCraft = current.nghe_truyen_thong_options.find(
+        (craft) => String(craft.id) === value
+      );
+      return {
+        ...current,
+        nghe_truyen_thong_id: value,
+        linh_vuc_nghe: selectedCraft?.category || "",
+      };
+    });
   };
 
   const handleSave = async (event) => {
@@ -124,7 +149,7 @@ export default function ArtisanProfile() {
         careerHistory: profile.qua_trinh_lam_nghe,
         craftVillageDescription: profile.lang_nghe_mo_ta,
         craftVillageName: profile.lang_nghe,
-        craftName: profile.nghe_truyen_thong,
+        craftId: profile.nghe_truyen_thong_id,
         experienceDescription: profile.hoat_dong_trai_nghiem_mo_ta,
       });
       setProfile(mergeProfile(savedProfile));
@@ -155,7 +180,7 @@ export default function ArtisanProfile() {
         careerHistory: profile.qua_trinh_lam_nghe,
         craftVillageDescription: profile.lang_nghe_mo_ta,
         craftVillageName: profile.lang_nghe,
-        craftName: profile.nghe_truyen_thong,
+        craftId: profile.nghe_truyen_thong_id,
         experienceDescription: profile.hoat_dong_trai_nghiem_mo_ta,
       });
       setProfile(mergeProfile(savedProfile));
@@ -258,12 +283,6 @@ export default function ArtisanProfile() {
 
   return (
     <main className="profile-content">
-      <div className="breadcrumb-row">
-        <Link to={ROUTES.ARTISAN_DASHBOARD}>Tổng quan</Link>
-        <span>›</span>
-        <span className="active">Hồ sơ nghệ nhân</span>
-      </div>
-
       <div className="title-section-row">
         <div>
           <h1>Hồ sơ nghệ nhân</h1>
@@ -286,28 +305,31 @@ export default function ArtisanProfile() {
             {profile.anh_dai_dien
               ? <img src={getProfileImageUrl(profile.anh_dai_dien)} alt={`Ảnh đại diện ${profile.ho_ten}`} />
               : <div className="profile-avatar-placeholder" aria-label="Chưa có ảnh đại diện">Ảnh nghệ nhân</div>}
+            <button
+              className="change-avatar-btn"
+              type="button"
+              aria-label={uploading === "avatar" ? "Đang tải ảnh đại diện" : "Đổi ảnh đại diện"}
+              title={uploading === "avatar" ? "Đang tải ảnh..." : "Đổi ảnh đại diện"}
+              onClick={() => avatarInput.current?.click()}
+              disabled={uploading !== ""}
+            >
+              <Camera size={19} />
+            </button>
+            <input
+              ref={avatarInput}
+              className="profile-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarChange}
+            />
           </div>
           <div className="avatar-info-right">
             <span className="section-tag-red">Ảnh đại diện</span>
             <h2>{profile.ho_ten || "Nghệ nhân"}</h2>
             <p className="desc-text">Ảnh đại diện sẽ xuất hiện cùng thông tin hồ sơ của bạn.</p>
             <div className="avatar-action-row">
-              <button
-                className="change-avatar-btn"
-                type="button"
-                onClick={() => avatarInput.current?.click()}
-                disabled={uploading !== ""}
-              >
-                {uploading === "avatar" ? "Đang tải ảnh..." : "📷 Đổi ảnh đại diện"}
-              </button>
-              <input
-                ref={avatarInput}
-                className="profile-file-input"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleAvatarChange}
-              />
               <span className="profile-upload-hint">JPG, PNG hoặc WEBP, tối đa 10 MB.</span>
+              {uploading === "avatar" && <span className="profile-upload-hint" role="status">Đang tải ảnh...</span>}
             </div>
           </div>
         </section>
@@ -393,10 +415,18 @@ export default function ArtisanProfile() {
           <div className="form-card-header">
             <div>
               <h2>Làng nghề và hoạt động trải nghiệm</h2>
-              <p className="header-desc">Bạn có thể tự nhập thông tin này; nếu chưa có làng nghề, hãy ghi tên nghề truyền thống.</p>
+              <p className="header-desc">Lĩnh vực và nghề được lấy từ thông tin đăng ký hoặc đề nghị nghề đã được Admin duyệt.</p>
             </div>
           </div>
           <div className="artisan-form">
+            <div className="form-group full-width">
+              <label htmlFor="artisan-craft-category">Lĩnh vực nghề</label>
+              <input
+                id="artisan-craft-category"
+                value={profile.linh_vuc_nghe || "Chưa có lĩnh vực nghề"}
+                readOnly
+              />
+            </div>
             <div className="form-group full-width">
               <label htmlFor="artisan-craft-village">Làng nghề</label>
               <input
@@ -422,14 +452,24 @@ export default function ArtisanProfile() {
             </div>
             <div className="form-group full-width">
               <label htmlFor="artisan-traditional-craft">Nghề truyền thống</label>
-              <input
+              <select
                 id="artisan-traditional-craft"
-                name="nghe_truyen_thong"
-                value={profile.nghe_truyen_thong || ""}
+                name="nghe_truyen_thong_id"
+                value={profile.nghe_truyen_thong_id}
                 onChange={updateField}
-                maxLength={1000}
-                placeholder="Nhập nghề truyền thống; phân cách nhiều nghề bằng dấu phẩy"
-              />
+                disabled={!profile.nghe_truyen_thong_options.length}
+                required={profile.nghe_truyen_thong_options.length > 0}
+              >
+                {!profile.nghe_truyen_thong_options.length && (
+                  <option value="">Chưa có nghề đã đăng ký hoặc được duyệt</option>
+                )}
+                {profile.nghe_truyen_thong_options.map((craft) => (
+                  <option value={craft.id} key={craft.id}>{craft.name}</option>
+                ))}
+              </select>
+              {!profile.nghe_truyen_thong_options.length && (
+                <small className="field-hint">Nghề được duyệt sẽ xuất hiện tại đây sau khi Admin phê duyệt đề nghị.</small>
+              )}
             </div>
             <div className="form-group full-width">
               <label htmlFor="artisan-experience-description">Hoạt động trải nghiệm</label>

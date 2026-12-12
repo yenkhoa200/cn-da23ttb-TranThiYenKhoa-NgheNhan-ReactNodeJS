@@ -9,6 +9,7 @@
   flex-direction: column;
   gap: 17px;
   color: var(--experience-text);
+  font-family: var(--font-sans, "Be Vietnam Pro", "Segoe UI", sans-serif);
 }
 
 .experience-page,
@@ -18,9 +19,55 @@
 
 .experience-page-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 18px;
+}
+
+.experience-page-banner {
+  position: relative;
+  min-height: 132px;
+  overflow: hidden;
+  padding: 22px 26px;
+  border: 1px solid #e5e8dc;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #f1f5ec, #fffefa 75%);
+}
+
+.experience-page-banner::after {
+  position: absolute;
+  top: -54px;
+  right: 12%;
+  width: 190px;
+  height: 190px;
+  border: 1px solid rgb(91 119 92 / 11%);
+  border-radius: 50%;
+  background: rgb(234 240 233 / 45%);
+  content: "";
+  pointer-events: none;
+}
+
+.experience-banner-icon,
+.experience-banner-copy,
+.experience-page-banner .experience-primary-button {
+  position: relative;
+  z-index: 1;
+}
+
+.experience-banner-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border: 1px solid #dfe8dc;
+  border-radius: 14px;
+  background: #e8efdf;
+  color: var(--experience-green);
+}
+
+.experience-banner-copy {
+  flex: 1;
 }
 
 .experience-breadcrumb {
@@ -46,7 +93,7 @@
 }
 
 .experience-page-heading h1 {
-  margin: 3px 0 4px;
+  margin: 5px 0 4px;
   color: #3b3832;
   font-family: inherit;
   font-size: clamp(20px, 2.2vw, 26px);
@@ -57,23 +104,24 @@
 .experience-page-heading p {
   margin: 0;
   color: #88847b;
-  font-size: 9px;
+  font-size: 11px;
+  line-height: 1.55;
 }
 
 .experience-primary-button {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 40px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 11px;
+  padding: 9px 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--experience-green);
   color: #fff;
   font-family: inherit;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   text-decoration: none;
   transition: background 150ms ease;
@@ -866,6 +914,12 @@
   line-height: 1.4;
 }
 
+.experience-field select:disabled {
+  background: #f4f3ee;
+  color: #8b897f;
+  cursor: not-allowed;
+}
+
 .experience-input-with-icon {
   position: relative;
   display: block;
@@ -1129,6 +1183,28 @@
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .experience-page-banner {
+    align-items: center;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .experience-banner-icon {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 12px;
+  }
+
+  .experience-banner-copy {
+    flex-basis: calc(100% - 58px);
+  }
+
+  .experience-page-banner .experience-primary-button {
+    margin-left: 50px;
   }
 
   .experience-create-form {

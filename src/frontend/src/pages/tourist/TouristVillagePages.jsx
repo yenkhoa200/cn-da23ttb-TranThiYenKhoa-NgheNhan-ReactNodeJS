@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowDownUp,
   Building2,
-  CalendarDays,
   ChevronDown,
   Compass,
   Filter,
@@ -13,8 +12,26 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
+import { normalizeTouristCity, touristCityOptions } from "../../utils/touristCities.js";
 
 const villageRoute = (village) => `/tourist/craft/${village.id}`;
+
+const normalizeName = (value) => value
+  .normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .toLocaleLowerCase("vi")
+  .replace(/đ/g, "d");
+
+const normalizeVillageName = (value) => normalizeName(value)
+  .replace(/\b(lang nghe|lang|nghe)\b/g, "")
+  .replace(/[^a-z0-9]/g, "");
+
+const villageMatchesName = (village, selectedVillage) => {
+  const villageName = normalizeVillageName(village.title);
+  const selectedName = normalizeVillageName(selectedVillage);
+  return Boolean(selectedName)
+    && (villageName.includes(selectedName) || selectedName.includes(villageName));
+};
 
 function VillageCard({ village, saved, onFavorite }) {
   return (
@@ -60,26 +77,35 @@ function FeaturedVillage({ village }) {
   );
 }
 
-export default function TouristVillagePages({ crafts, favoriteIds, onFavorite, query, onQuery }) {
+export default function TouristVillagePages({
+  crafts,
+  traditionalCrafts,
+  favoriteIds,
+  onFavorite,
+  query,
+  onQuery,
+}) {
   const [place, setPlace] = useState("Tất cả địa điểm");
-  const [category, setCategory] = useState("Nghề truyền thống");
+  const [villageName, setVillageName] = useState("Tất cả làng nghề");
   const [sort, setSort] = useState("Mặc định");
   const [page, setPage] = useState(1);
-  const locations = [...new Set(crafts.map((item) => item.location || item.place.split(",").at(-1).trim()))];
-  const categories = [...new Set(crafts.map((item) => item.category))];
+  const villageOptions = [...new Set(traditionalCrafts.flatMap((item) =>
+    (item.villages || "").split(",").map((name) => name.trim()).filter(Boolean)
+  ))]
+    .sort((a, b) => a.localeCompare(b, "vi"));
   const visibleVillages = useMemo(() => {
     const searchTerm = query.trim().toLocaleLowerCase("vi");
     let filtered = crafts.filter((village) =>
       `${village.title} ${village.category} ${village.place} ${village.description}`
         .toLocaleLowerCase("vi")
         .includes(searchTerm)
-        && (place === "Tất cả địa điểm" || (village.location || village.place).includes(place))
-        && (category === "Nghề truyền thống" || village.category === category),
+        && (place === "Tất cả địa điểm" || normalizeTouristCity((village.location || village.place).split(",").at(-1).trim()) === normalizeTouristCity(place))
+        && (villageName === "Tất cả làng nghề" || villageMatchesName(village, villageName)),
     );
     if (sort === "Đánh giá cao") filtered = [...filtered].sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     if (sort === "Tên A-Z") filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title, "vi"));
     return filtered;
-  }, [category, crafts, place, query, sort]);
+  }, [crafts, place, query, sort, villageName]);
   const pageSize = 6;
   const pageCount = Math.max(1, Math.ceil(visibleVillages.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -115,15 +141,15 @@ export default function TouristVillagePages({ crafts, favoriteIds, onFavorite, q
               <MapPin className="tourist-artisans-option-icon" size={16} />
               <select aria-label="Lọc theo địa điểm" value={place} onChange={(event) => { setPlace(event.target.value); setPage(1); }}>
                 <option>Tất cả địa điểm</option>
-                {locations.map((item) => <option key={item}>{item}</option>)}
+                {touristCityOptions.map((item) => <option key={item}>{item}</option>)}
               </select>
               <ChevronDown size={14} />
             </label>
-            <label className={category !== "Nghề truyền thống" ? "has-selection" : ""}>
-              <CalendarDays className="tourist-artisans-option-icon" size={16} />
-              <select aria-label="Lọc theo nghề" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
-                <option>Nghề truyền thống</option>
-                {categories.map((item) => <option key={item}>{item}</option>)}
+            <label className={villageName !== "Tất cả làng nghề" ? "has-selection" : ""}>
+              <Building2 className="tourist-artisans-option-icon" size={16} />
+              <select aria-label="Lọc theo tên làng nghề" value={villageName} onChange={(event) => { setVillageName(event.target.value); setPage(1); }}>
+                <option>Tất cả làng nghề</option>
+                {villageOptions.map((item) => <option key={item}>{item}</option>)}
               </select>
               <ChevronDown size={14} />
             </label>

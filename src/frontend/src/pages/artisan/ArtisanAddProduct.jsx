@@ -1,17 +1,9 @@
+import { CloudUpload, Package, Save } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import "../../styles/ArtisanAddProduct.css";
-import { ROUTES } from "../../routes/path.js";
 import productService from "../../services/productService";
 import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
-
-const categories = [
-  "Gốm trang trí",
-  "Đồ gia dụng",
-  "Đồ phong thủy",
-  "Trang sức & phụ kiện",
-  "Khác",
-];
+import categories from "../../utils/productCategories.js";
 
 function getYouTubeId(value) {
   if (!value) return null;
@@ -218,13 +210,9 @@ export default function ArtisanAddProduct() {
 
   return (
     <main className="product-content">
-      <div className="back-button-row">
-        <Link to={ROUTES.ARTISAN_DASHBOARD} className="btn-back">← Trở về trang tổng quan</Link>
-      </div>
-
       <div className="page-header-card">
         <div>
-          <span className="step-tag-red">✍ THÔNG TIN TÁC PHẨM</span>
+          <span className="step-tag-red"><Package size={14} aria-hidden="true" /> THÔNG TIN TÁC PHẨM</span>
           <h1>Thêm sản phẩm thủ công mới</h1>
           <p className="subtitle">Điền thông tin, thêm hình ảnh hoặc video, rồi lưu nháp hoặc đăng sản phẩm.</p>
         </div>
@@ -311,7 +299,8 @@ export default function ArtisanAddProduct() {
             />
           </label>
           <label className="btn-choose-file product-video-upload">
-            📁 Tải video từ máy
+            <CloudUpload size={17} aria-hidden="true" />
+            Tải video từ máy
             <input
               type="file"
               accept="video/mp4,video/quicktime,video/webm"
@@ -341,8 +330,11 @@ export default function ArtisanAddProduct() {
       <div className="sticky-save-bar">
         <div className="save-status-info">{loading ? "Đang lưu sản phẩm..." : "Sản phẩm đăng ngay sẽ hiển thị cho du khách."}</div>
         <div className="save-action-btns">
-          <button type="button" className="btn-save-draft" onClick={() => saveProduct(false)} disabled={loading}>📄 Lưu nháp</button>
-          <button type="button" className="btn-publish-product" onClick={() => saveProduct(true)} disabled={loading}>💾 ĐĂNG</button>
+          <button type="button" className="btn-save-draft" onClick={() => saveProduct(false)} disabled={loading}>
+            <Save size={16} aria-hidden="true" />
+            Lưu nháp
+          </button>
+          <button type="button" className="btn-publish-product" onClick={() => saveProduct(true)} disabled={loading}>ĐĂNG BÀI</button>
         </div>
       </div>
 

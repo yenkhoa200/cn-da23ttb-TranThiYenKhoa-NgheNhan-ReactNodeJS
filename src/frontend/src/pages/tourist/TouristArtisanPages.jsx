@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
+import { normalizeTouristCity, touristCityOptions } from "../../utils/touristCities.js";
 
 
 // ============================================================
@@ -21,6 +22,16 @@ import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
 
 // Tạo URL đến trang chi tiết của nghệ nhân dựa trên ID.
 const routeFor = (artisan) => `/tourist/artisan/${artisan.id}`;
+
+const craftsForArtisan = (artisan) => Array.isArray(artisan.crafts)
+  ? artisan.crafts
+  : (artisan.craft || "").split(",").map((craft) => craft.trim()).filter(Boolean);
+
+const provincesForArtisan = (artisan) => {
+  if (Array.isArray(artisan.provinces)) return artisan.provinces.map(normalizeTouristCity);
+  const placeParts = (artisan.place || "").split(",").map((part) => part.trim()).filter(Boolean);
+  return placeParts.length ? [normalizeTouristCity(placeParts[placeParts.length - 1])] : [];
+};
 
 
 // ============================================================
@@ -278,7 +289,7 @@ export function ArtisanListing({
   const [craft, setCraft] = useState("Nghề truyền thống");
 
   // Địa phương đang được chọn.
-  const [place, setPlace] = useState("Địa phương");
+  const [place, setPlace] = useState("Tỉnh/thành phố");
 
   // Tiêu chí sắp xếp danh sách nghệ nhân.
   const [sort, setSort] = useState("Sắp xếp");
@@ -287,21 +298,9 @@ export function ArtisanListing({
   // 5.2. TẠO DANH SÁCH LỰA CHỌN CHO BỘ LỌC
   // ----------------------------------------------------------
 
-  // Lấy danh sách nghề truyền thống từ dữ liệu nghệ nhân.
-  // Set giúp loại bỏ các nghề bị trùng lặp.
-  const craftOptions = [
-    ...new Set(artisans.map((item) => item.craft))
-  ];
-
-  // Lấy danh sách địa phương từ dữ liệu nghệ nhân.
-  // split(",")[0] lấy phần địa phương đứng trước dấu phẩy.
-  const placeOptions = [
-    ...new Set(
-      artisans.map((item) => item.place.split(",")[0])
-    )
-  ];
-
-
+  const craftOptions = [...new Set(
+    traditionalCrafts.map((item) => item.name).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b, "vi"));
   // ----------------------------------------------------------
   // 5.3. TÌM KIẾM, LỌC VÀ SẮP XẾP NGHỆ NHÂN
   // ----------------------------------------------------------
@@ -325,13 +324,13 @@ export function ArtisanListing({
         // Lọc theo nghề truyền thống.
         && (
           craft === "Nghề truyền thống"
-          || item.craft === craft
+          || craftsForArtisan(item).includes(craft)
         )
 
         // Lọc theo địa phương.
         && (
-          place === "Địa phương"
-          || item.place.startsWith(place)
+          place === "Tỉnh/thành phố"
+          || provincesForArtisan(item).includes(normalizeTouristCity(place))
         )
       );
     });
@@ -417,7 +416,7 @@ export function ArtisanListing({
                 <label
                   title={place}
                   className={
-                    place !== "Địa phương"
+                    place !== "Tỉnh/thành phố"
                       ? "has-selection"
                       : ""
                   }
@@ -429,14 +428,14 @@ export function ArtisanListing({
                   />
 
                   <select
-                    aria-label="Lọc theo địa phương"
+                    aria-label="Lọc theo tỉnh/thành phố"
                     title={place}
                     value={place}
                     onChange={(event) => setPlace(event.target.value)}
                   >
-                    <option>Địa phương</option>
+                    <option>Tỉnh/thành phố</option>
 
-                    {placeOptions.map((option) => (
+                    {touristCityOptions.map((option) => (
                       <option key={option}>
                         {option}
                       </option>

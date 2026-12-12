@@ -6,7 +6,6 @@ import {
   ChevronRight,
   ClipboardList,
   Eye,
-  FileImage,
   Pencil,
   Plus,
   Search,
@@ -36,6 +35,17 @@ export function AdminDataModal() {
         {isConfirm ? (
           <>
             <p className="admin-confirm-copy">{modal.message}</p>
+            {modal.reason !== undefined && (
+              <label>
+                <span>Lý do xử lý</span>
+                <textarea
+                  rows="3"
+                  value={modal.reason}
+                  onChange={(event) => modal.setReason?.(event.target.value)}
+                  placeholder="Nhập lý do từ chối..."
+                />
+              </label>
+            )}
             <div className="admin-modal-actions">
               <button className="admin-secondary-button" type="button" onClick={closeModal}>Hủy</button>
               <button className="admin-danger-button" type="button" onClick={confirmModalAction}>{modal.confirmLabel || "Xác nhận"}</button>
@@ -150,43 +160,51 @@ export default function AdminManagementPage({ pageKey }) {
     loadErrors = {},
   } = useOutletContext();
   const definition = pageDefinitions[pageKey];
-  const isDatabaseManaged = ["accounts", "artisans", "crafts", "products", "stories", "experiences"].includes(pageKey);
-  const isReadOnlyLiveData = ["crafts", "products", "stories", "experiences"].includes(pageKey);
+  const isDatabaseManaged = ["accounts", "artisans", "crafts", "villages", "craftRequests", "products", "stories", "experiences", "media"].includes(pageKey);
+  const isReadOnlyLiveData = ["products", "stories", "experiences", "media"].includes(pageKey);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Tất cả");
   const [page, setPage] = useState(1);
+  const [mediaTab, setMediaTab] = useState("Nghệ nhân");
   const pageSize = 5;
 
 const filteredRecords = useMemo(
     () =>
-      records[pageKey].filter((record) => {
-        const matchesQuery = Object.values(record).some((value) =>
-          String(value).toLowerCase().includes(query.toLowerCase())
+      (records[pageKey] || []).filter((record) => {
+        const matchesTab = pageKey !== "media" || record.ownerGroup === mediaTab;
+        const searchFields = pageKey === "media"
+          ? [record.name, record.uploader, record.relatedContent, record.caption]
+          : Object.values(record);
+        const matchesQuery = searchFields.some((value) =>
+          String(value || "").toLowerCase().includes(query.toLowerCase())
         );
         const matchesFilter =
           filter === "Tất cả" ||
           (pageKey === "reviews"
-            ? record.rating === filter
+            ? `${record.rating} sao` === filter
             : record[definition.filterKey] === filter);
-        return matchesQuery && matchesFilter;
+        return matchesTab && matchesQuery && matchesFilter;
       }),
-    [definition.filterKey, filter, pageKey, query, records]
+    [definition.filterKey, filter, mediaTab, pageKey, query, records]
   );
 
   const pageCount = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const visibleRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
   const showApproval = ["products", "stories", "experiences"].includes(pageKey);
   const canAddRecord =
-    ["accounts", "artisans"].includes(pageKey) ||
+    ["accounts", "artisans", "crafts", "villages"].includes(pageKey) ||
     (!isDatabaseManaged && !["reviews", "reports"].includes(pageKey));
 
   const emptyDataLabels = {
     accounts: "tài khoản",
     artisans: "nghệ nhân",
     crafts: "nghề truyền thống",
+    villages: "làng nghề",
+    craftRequests: "đề nghị bổ sung nghề",
     products: "sản phẩm",
     stories: "nội dung văn hóa",
     experiences: "hoạt động trải nghiệm",
+    media: "hình ảnh hoặc video",
   };
 
   const renderCell = (key, value, record) => {
@@ -196,10 +214,31 @@ const filteredRecords = useMemo(
           : /khóa|từ chối|ẩn|xóa|vi phạm/i.test(value) ? "danger" : "neutral";
       return <span className={`admin-status ${tone}`}>{value}</span>;
     }
-    if (key === "rating") return <span className="admin-stars">★ {value}</span>;
+    if (key === "rating") {
+      const rating = Number(value);
+      const filledStars = Number.isFinite(rating) ? Math.min(5, Math.max(0, Math.round(rating))) : 0;
+      return (
+        <span
+          className="admin-stars admin-rating-display"
+          role="img"
+          aria-label={`${filledStars} trên 5 sao`}
+        >
+          {"★".repeat(filledStars)}{"☆".repeat(5 - filledStars)}
+        </span>
+      );
+    }
     if (key === "name" && ["accounts", "artisans"].includes(pageKey)) {
       const initials = String(value).split(" ").slice(-2).map((part) => part[0]).join("");
       return <span className="admin-name-with-avatar"><span>{record.image ? <img src={record.image} alt="" loading="lazy" /> : initials}</span>{value}</span>;
+    }
+    if (key === "visitor" && pageKey === "reviews") {
+      const initials = String(value || "").split(" ").slice(-2).map((part) => part[0]).join("");
+      return (
+        <span className="admin-name-with-avatar">
+          <span>{record.visitorAvatar ? <img src={record.visitorAvatar} alt="" loading="lazy" /> : initials}</span>
+          {value}
+        </span>
+      );
     }
     const image = key === "name" && records[pageKey].find((record) => record.name === value)?.image;
     if (image) return <span className="admin-name-with-image"><img src={image} alt="" loading="lazy" />{value}</span>;
@@ -222,14 +261,19 @@ const filteredRecords = useMemo(
     if (pageKey === "experiences") {
       return record.status === "Đã ẩn" ? "Hiện hoạt động trải nghiệm" : "Ẩn hoạt động trải nghiệm";
     }
+    if (pageKey === "media") {
+      return record.status === "Đã ẩn" ? "Hiển thị lại tư liệu" : "Ẩn tư liệu";
+    }
     return record.status === "Đã ẩn" ? "Hiển thị lại nội dung" : "Ẩn nội dung";
   };
-  const canToggle = !isReadOnlyLiveData || ["crafts", "products", "stories", "experiences"].includes(pageKey);
+  const canToggle = !["villages", "craftRequests"].includes(pageKey)
+    && (!isReadOnlyLiveData || ["crafts", "products", "stories", "experiences", "media"].includes(pageKey));
   const canChangeVisibility = (record) => {
     if (pageKey === "crafts") return ["Đang hoạt động", "Đã ẩn"].includes(record.status);
     if (["products", "stories", "experiences"].includes(pageKey)) {
       return ["Đã duyệt", "Đã ẩn"].includes(record.status);
     }
+    if (pageKey === "media") return ["Đang hiển thị", "Đã ẩn"].includes(record.status);
     return true;
   };
 
@@ -244,7 +288,7 @@ const filteredRecords = useMemo(
         <Eye size={17} />
       </button>
 
-      {!isDatabaseManaged && (
+      {(!isDatabaseManaged || ["crafts", "villages"].includes(pageKey)) && (
         <button
           type="button"
           title="Chỉnh sửa"
@@ -303,6 +347,17 @@ const filteredRecords = useMemo(
         </button>
       )}
 
+      {pageKey === "craftRequests" && record.status === "Chờ duyệt" && (
+        <>
+          <button className="approve" type="button" title="Phê duyệt đề nghị" aria-label={`Phê duyệt ${record.name}`} onClick={() => handleAction(pageKey, record, "approve")}>
+            <BadgeCheck size={17} />
+          </button>
+          <button className="warning" type="button" title="Từ chối đề nghị" aria-label={`Từ chối ${record.name}`} onClick={() => handleAction(pageKey, record, "reject")}>
+            <X size={17} />
+          </button>
+        </>
+      )}
+
       {pageKey === "reports" && record.status === "Chờ xử lý" && (
         <button
           className="approve"
@@ -328,15 +383,11 @@ const filteredRecords = useMemo(
           disabled={!canChangeVisibility(record)}
           onClick={() => handleAction(pageKey, record, "toggle")}
         >
-          {["crafts", "products", "stories", "experiences"].includes(pageKey) && record.status === "Đã ẩn" ? (
-            <Eye size={17} />
-          ) : (
-            <Archive size={17} />
-          )}
+          <Archive size={17} />
         </button>
       )}
 
-      {!isDatabaseManaged && (
+      {(pageKey === "media" || !isDatabaseManaged || ["crafts", "villages"].includes(pageKey)) && (
         <button
           className="delete"
           type="button"
@@ -347,19 +398,24 @@ const filteredRecords = useMemo(
           <Trash2 size={17} />
         </button>
       )}
+      {pageKey === "accounts" && !["quan_tri", "admin", "administrator", "quản trị viên"].includes(String(record.role || "").trim().toLowerCase()) && (
+        <button
+          className="delete"
+          type="button"
+          title="Xóa vĩnh viễn tài khoản"
+          aria-label={`Xóa vĩnh viễn tài khoản ${record.name || record.email}`}
+          onClick={() => confirmDelete(pageKey, record)}
+        >
+          <Trash2 size={17} />
+        </button>
+      )}
     </div>
   );
 
   return (
     <section className="admin-management">
-      <div className="admin-management-heading">
-        <div>
-          <span className="admin-eyebrow">DỮ LIỆU HỆ THỐNG</span>
-          <h2>{definition.title}</h2>
-          <p>{definition.description}</p>
-          {isReadOnlyLiveData && <span className="admin-live-data-badge">Đang hiển thị dữ liệu thật</span>}
-        </div>
-        {canAddRecord && (
+      {canAddRecord && !["accounts", "artisans", "crafts", "villages"].includes(pageKey) && (
+        <div className="admin-management-heading">
           <button
             className="admin-primary-button"
             type="button"
@@ -368,8 +424,8 @@ const filteredRecords = useMemo(
             <Plus size={16} />
             {definition.addLabel || "Thêm nội dung"}
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="admin-toolbar">
         <label className="admin-search">
@@ -402,47 +458,39 @@ const filteredRecords = useMemo(
 
         <span className="admin-result-count">{filteredRecords.length} kết quả</span>
       </div>
-      {pageKey === "media" ? (
-        <div className="admin-media-grid">
-          {visibleRecords.length ? visibleRecords.map((record) => (
-            <article className="admin-media-card" key={record.id}>
-              <div className="admin-media-preview">
-                <img src={record.preview} alt={record.name} loading="lazy" />
-                {record.type === "Video" && <span className="admin-media-play">▶</span>}
-                <span className="admin-media-type">{record.type}</span>
-              </div>
-
-              <div className="admin-media-card-body">
-                <div>
-                  <strong>{record.name}</strong>
-                  <small>{record.artisan} · {record.created}</small>
-                </div>
-
-                <span
-                  className={`admin-status ${
-                    record.status === "Đã duyệt"
-                      ? "success"
-                      : record.status === "Chờ duyệt"
-                      ? "pending"
-                      : "danger"
-                  }`}
-                >
-                  {record.status}
-                </span>
-
-                <div className="admin-media-card-actions">{renderActions(record)}</div>
-              </div>
-            </article>
-          )) : (
-            <div className="admin-media-empty">
-              <FileImage size={24} />
-              <strong>Không tìm thấy dữ liệu phù hợp</strong>
-              <small>Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc.</small>
-            </div>
-          )}
+      {pageKey === "media" && (
+        <div className="admin-media-tabs" role="tablist" aria-label="Nhóm người đăng tư liệu">
+          {[
+            ["Nghệ nhân", "Ảnh/video nghệ nhân"],
+            ["Du khách", "Ảnh/video du khách"],
+          ].map(([tab, label]) => {
+            const count = (records.media || []).filter((record) => record.ownerGroup === tab).length;
+            return (
+              <button
+                key={tab}
+                id={`admin-media-tab-${tab === "Nghệ nhân" ? "artisan" : "tourist"}`}
+                className={mediaTab === tab ? "active" : ""}
+                type="button"
+                role="tab"
+                aria-selected={mediaTab === tab}
+                aria-controls="admin-media-panel"
+                onClick={() => {
+                  setMediaTab(tab);
+                  setPage(1);
+                }}
+              >
+                {label} <span>{count}</span>
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <div className="admin-table-wrap">
+      )}
+      <div
+        className={`admin-table-wrap${pageKey === "media" ? " admin-media-table-wrap" : ""}`}
+        id={pageKey === "media" ? "admin-media-panel" : undefined}
+        role={pageKey === "media" ? "tabpanel" : undefined}
+        aria-labelledby={pageKey === "media" ? `admin-media-tab-${mediaTab === "Nghệ nhân" ? "artisan" : "tourist"}` : undefined}
+      >
           <table className="admin-table">
             <thead><tr>{definition.columns.map(([key, label]) => <th key={key}>{label}</th>)}<th className="admin-actions-heading">Thao tác</th></tr></thead>
             <tbody>
@@ -495,8 +543,7 @@ const filteredRecords = useMemo(
               )}
             </tbody>
           </table>
-        </div>
-      )}
+      </div>
       <div className="admin-pagination">
         <span>Hiển thị {filteredRecords.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, filteredRecords.length)} trên {filteredRecords.length} mục</span>
         <div>

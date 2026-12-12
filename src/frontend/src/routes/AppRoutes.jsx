@@ -1,33 +1,38 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import HomePage from "../pages/public/HomePage.jsx";
-import TouristHomePage from "../pages/tourist/TouristHome.jsx";
-import LoginPage from "../pages/auth/Login.jsx";
-import RegisterPage from "../pages/auth/Register.jsx";
-import ArtisanRegisterPage from "../pages/artisan/ArtisanRegister.jsx";
-import ArtisanDashboardPage from "../pages/artisan/ArtisanDashboard.jsx";
-import ArtisanCraftsPage from "../pages/artisan/ArtisanCrafts.jsx";
-import ArtisanLayout from "../components/layout/ArtisanLayout.jsx";
-import ArtisanProfilePage from "../pages/artisan/ArtisanProfile.jsx";
-import ArtisanAddProductPage from "../pages/artisan/ArtisanAddProduct.jsx";
-import ArtisanStoryPage from "../pages/artisan/ArtisanStory.jsx";
-import ExperienceManagerPage from "../pages/artisan/ExperienceManagerPage.jsx";
-import ExperienceCreatePage from "../pages/artisan/ExperienceCreatePage.jsx";
-import ArtisanRegistrationsPage from "../pages/artisan/ArtisanRegistrationsPage.jsx";
-import ArtisanMediaLibraryPage from "../pages/artisan/ArtisanMediaLibraryPage.jsx";
-import ArtisanReviewsPage from "../pages/artisan/ArtisanReviewsPage.jsx";
-import AdminDashboardPage from "../pages/admin/AdminDashboard.jsx";
-import AdminOverviewPage from "../pages/admin/AdminOverviewPage.jsx";
-import AdminAccountsPage from "../pages/admin/AdminAccountsPage.jsx";
-import AdminArtisansPage from "../pages/admin/AdminArtisansPage.jsx";
-import AdminCraftsPage from "../pages/admin/AdminCraftsPage.jsx";
-import AdminProductsPage from "../pages/admin/AdminProductsPage.jsx";
-import AdminStoriesPage from "../pages/admin/AdminStoriesPage.jsx";
-import AdminExperiencesPage from "../pages/admin/AdminExperiencesPage.jsx";
-import AdminMediaPage from "../pages/admin/AdminMediaPage.jsx";
-import AdminReviewsPage from "../pages/admin/AdminReviewsPage.jsx";
-import AdminReportsPage from "../pages/admin/AdminReportsPage.jsx";
 import { ROUTES } from "./path.js";
+
+const HomePage = lazy(() => import("../pages/public/HomePage.jsx"));
+const TouristHomePage = lazy(() => import("../pages/tourist/TouristHome.jsx"));
+const LoginPage = lazy(() => import("../pages/auth/Login.jsx"));
+const RegisterPage = lazy(() => import("../pages/auth/Register.jsx"));
+const ArtisanRegisterPage = lazy(() => import("../pages/artisan/ArtisanRegister.jsx"));
+const ArtisanDashboardPage = lazy(() => import("../pages/artisan/ArtisanDashboard.jsx"));
+const ArtisanCraftsPage = lazy(() => import("../pages/artisan/ArtisanCrafts.jsx"));
+const ArtisanVillagesPage = lazy(() => import("../pages/artisan/ArtisanVillages.jsx"));
+const ArtisanLayout = lazy(() => import("../components/layout/ArtisanLayout.jsx"));
+const ArtisanProfilePage = lazy(() => import("../pages/artisan/ArtisanProfile.jsx"));
+const ArtisanAddProductPage = lazy(() => import("../pages/artisan/ArtisanAddProduct.jsx"));
+const ArtisanStoryPage = lazy(() => import("../pages/artisan/ArtisanStory.jsx"));
+const ExperienceManagerPage = lazy(() => import("../pages/artisan/ExperienceManagerPage.jsx"));
+const ExperienceCreatePage = lazy(() => import("../pages/artisan/ExperienceCreatePage.jsx"));
+const ArtisanRegistrationsPage = lazy(() => import("../pages/artisan/ArtisanRegistrationsPage.jsx"));
+const ArtisanMediaLibraryPage = lazy(() => import("../pages/artisan/ArtisanMediaLibraryPage.jsx"));
+const ArtisanReviewsPage = lazy(() => import("../pages/artisan/ArtisanReviewsPage.jsx"));
+const AdminDashboardPage = lazy(() => import("../pages/admin/AdminDashboard.jsx"));
+const AdminOverviewPage = lazy(() => import("../pages/admin/AdminOverviewPage.jsx"));
+const AdminAccountsPage = lazy(() => import("../pages/admin/AdminAccountsPage.jsx"));
+const AdminArtisansPage = lazy(() => import("../pages/admin/AdminArtisansPage.jsx"));
+const AdminCraftsPage = lazy(() => import("../pages/admin/AdminCraftsPage.jsx"));
+const AdminVillagesPage = lazy(() => import("../pages/admin/AdminVillagesPage.jsx"));
+const AdminCraftRequestsPage = lazy(() => import("../pages/admin/AdminCraftRequestsPage.jsx"));
+const AdminProductsPage = lazy(() => import("../pages/admin/AdminProductsPage.jsx"));
+const AdminStoriesPage = lazy(() => import("../pages/admin/AdminStoriesPage.jsx"));
+const AdminExperiencesPage = lazy(() => import("../pages/admin/AdminExperiencesPage.jsx"));
+const AdminMediaPage = lazy(() => import("../pages/admin/AdminMediaPage.jsx"));
+const AdminReviewsPage = lazy(() => import("../pages/admin/AdminReviewsPage.jsx"));
+const AdminReportsPage = lazy(() => import("../pages/admin/AdminReportsPage.jsx"));
 
 function RequireAdmin({ children }) {
   let user = null;
@@ -73,47 +78,52 @@ function RequireArtisan({ children }) {
 
 function AppRoutes() {
   return (
-    <Routes>
-      {/* Các route dùng component đang có trong src/pages thay vì file không tồn tại. */}
-      <Route path={ROUTES.HOME} element={<HomePage />} />
-      <Route path={`${ROUTES.TOURIST}/*`} element={<TouristHomePage />} />
-      <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-      <Route path={ROUTES.ARTISAN_LOGIN} element={<LoginPage initialAccountType="artisan" />} />
-      <Route path={ROUTES.ADMIN_LOGIN} element={<LoginPage initialAccountType="admin" />} />
-      <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
-      <Route path={ROUTES.ARTISAN_REGISTER} element={<ArtisanRegisterPage />} />
-      {/* Các trang nghệ nhân dùng chung layout điều hướng và header. */}
-      <Route element={<RequireArtisan><ArtisanLayout /></RequireArtisan>}>
-        <Route path={ROUTES.ARTISAN_DASHBOARD} element={<ArtisanDashboardPage />} />
-        <Route path={ROUTES.ARTISAN_CRAFTS} element={<ArtisanCraftsPage />} />
-        <Route path={ROUTES.ARTISAN_PROFILE} element={<ArtisanProfilePage />} />
-        <Route path={ROUTES.ARTISAN_ADD_PRODUCT} element={<ArtisanAddProductPage />} />
-        <Route path={ROUTES.ARTISAN_STORY} element={<ArtisanStoryPage />} />
-        <Route path={ROUTES.ARTISAN_EXPERIENCES} element={<ExperienceManagerPage />} />
-        <Route path={ROUTES.ARTISAN_EXPERIENCE_CREATE} element={<ExperienceCreatePage />} />
-        <Route path={ROUTES.ARTISAN_REGISTRATIONS} element={<ArtisanRegistrationsPage />} />
-        <Route path={ROUTES.ARTISAN_MEDIA} element={<ArtisanMediaLibraryPage />} />
-        <Route path={ROUTES.ARTISAN_REVIEWS} element={<ArtisanReviewsPage />} />
-        <Route path="/artisan/dashboard" element={<Navigate to={ROUTES.ARTISAN_DASHBOARD} replace />} />
-      </Route>
-      <Route path="/admin-dashboard" element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
-      {/* Shell dùng chung, mỗi chức năng quản trị có route và component riêng. */}
-      <Route path="/admin" element={<RequireAdmin><AdminDashboardPage /></RequireAdmin>}>
-        <Route index element={<AdminOverviewPage />} />
-        <Route path="accounts" element={<AdminAccountsPage />} />
-        <Route path="artisans" element={<AdminArtisansPage />} />
-        <Route path="crafts" element={<AdminCraftsPage />} />
-        <Route path="products" element={<AdminProductsPage />} />
-        <Route path="stories" element={<AdminStoriesPage />} />
-        <Route path="experiences" element={<AdminExperiencesPage />} />
-        <Route path="media" element={<AdminMediaPage />} />
-        <Route path="reviews" element={<AdminReviewsPage />} />
-        <Route path="reports" element={<AdminReportsPage />} />
-        <Route path="*" element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
-      </Route>
-      {/* Những đường dẫn chưa được khai báo sẽ quay về trang chủ. */}
-      <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
-    </Routes>
+    <Suspense fallback={<div className="app-route-loading" role="status">Đang tải trang...</div>}>
+      <Routes>
+        {/* Các route dùng component đang có trong src/pages thay vì file không tồn tại. */}
+        <Route path={ROUTES.HOME} element={<HomePage />} />
+        <Route path={`${ROUTES.TOURIST}/*`} element={<TouristHomePage />} />
+        <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path={ROUTES.ARTISAN_LOGIN} element={<LoginPage initialAccountType="artisan" />} />
+        <Route path={ROUTES.ADMIN_LOGIN} element={<LoginPage initialAccountType="admin" />} />
+        <Route path={ROUTES.REGISTER} element={<RegisterPage />} />
+        <Route path={ROUTES.ARTISAN_REGISTER} element={<ArtisanRegisterPage />} />
+        {/* Các trang nghệ nhân dùng chung layout điều hướng và header. */}
+        <Route element={<RequireArtisan><ArtisanLayout /></RequireArtisan>}>
+          <Route path={ROUTES.ARTISAN_DASHBOARD} element={<ArtisanDashboardPage />} />
+          <Route path={ROUTES.ARTISAN_CRAFTS} element={<ArtisanCraftsPage />} />
+          <Route path={ROUTES.ARTISAN_VILLAGES} element={<ArtisanVillagesPage />} />
+          <Route path={ROUTES.ARTISAN_PROFILE} element={<ArtisanProfilePage />} />
+          <Route path={ROUTES.ARTISAN_ADD_PRODUCT} element={<ArtisanAddProductPage />} />
+          <Route path={ROUTES.ARTISAN_STORY} element={<ArtisanStoryPage />} />
+          <Route path={ROUTES.ARTISAN_EXPERIENCES} element={<ExperienceManagerPage />} />
+          <Route path={ROUTES.ARTISAN_EXPERIENCE_CREATE} element={<ExperienceCreatePage />} />
+          <Route path={ROUTES.ARTISAN_REGISTRATIONS} element={<ArtisanRegistrationsPage />} />
+          <Route path={ROUTES.ARTISAN_MEDIA} element={<ArtisanMediaLibraryPage />} />
+          <Route path={ROUTES.ARTISAN_REVIEWS} element={<ArtisanReviewsPage />} />
+          <Route path="/artisan/dashboard" element={<Navigate to={ROUTES.ARTISAN_DASHBOARD} replace />} />
+        </Route>
+        <Route path="/admin-dashboard" element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
+        {/* Shell dùng chung, mỗi chức năng quản trị có route và component riêng. */}
+        <Route path="/admin" element={<RequireAdmin><AdminDashboardPage /></RequireAdmin>}>
+          <Route index element={<AdminOverviewPage />} />
+          <Route path="accounts" element={<AdminAccountsPage />} />
+          <Route path="artisans" element={<AdminArtisansPage />} />
+          <Route path="crafts" element={<AdminCraftsPage />} />
+          <Route path="villages" element={<AdminVillagesPage />} />
+          <Route path="craft-requests" element={<AdminCraftRequestsPage />} />
+          <Route path="products" element={<AdminProductsPage />} />
+          <Route path="stories" element={<AdminStoriesPage />} />
+          <Route path="experiences" element={<AdminExperiencesPage />} />
+          <Route path="media" element={<AdminMediaPage />} />
+          <Route path="reviews" element={<AdminReviewsPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="*" element={<Navigate to={ROUTES.ADMIN_DASHBOARD} replace />} />
+        </Route>
+        {/* Những đường dẫn chưa được khai báo sẽ quay về trang chủ. */}
+        <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
+      </Routes>
+    </Suspense>
   );
 }
 

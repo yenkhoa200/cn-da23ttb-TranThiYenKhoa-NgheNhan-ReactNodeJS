@@ -31,7 +31,7 @@ function getYouTubeId(value) {
   return null;
 }
 
-export default function TouristProductDetail({ product, products, crafts, favoriteIds, onFavorite, onNotice }) {
+export default function TouristProductDetail({ product, products, crafts, favoriteIds, onFavorite, onNotice, homeRoute = ROUTES.TOURIST }) {
   const [photo, setPhoto] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [tab, setTab] = useState("Thông tin sản phẩm");
@@ -67,7 +67,7 @@ export default function TouristProductDetail({ product, products, crafts, favori
   return (
     <div className="tourist-product-detail-page">
       <div className="tourist-product-breadcrumb">
-        <Link to={ROUTES.TOURIST}>Trang chủ</Link><span>›</span>
+        <Link to={homeRoute}>Trang chủ</Link><span>›</span>
         <Link to="/tourist/products">Sản phẩm</Link><span>›</span>
         <span>{product.category}</span><span>›</span><strong>{product.title}</strong>
       </div>

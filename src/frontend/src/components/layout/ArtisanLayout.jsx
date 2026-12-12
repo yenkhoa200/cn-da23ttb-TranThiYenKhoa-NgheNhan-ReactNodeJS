@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  MapPin,
   Moon,
   Package,
   Settings,
@@ -25,6 +26,7 @@ import logo from "../../assets/icons/logo_v1.png";
 import ArtisanToastProvider from "../common/ArtisanToastProvider.jsx";
 import { ROUTES } from "../../routes/path.js";
 import notificationService from "../../services/notificationService.js";
+import { getProfileImageUrl } from "../../services/artisanProfileService.js";
 import "../../styles/ArtisanLayout.css";
 /*Chế độ cho chức năng cài đặt */
 const settingsStorageKey = "artisan-ui-settings";
@@ -52,6 +54,7 @@ const navigationGroups = [
     items: [
       { label: "Tổng quan", icon: LayoutDashboard, to: ROUTES.ARTISAN_DASHBOARD },
       { label: "Nghề truyền thống", icon: Sprout, to: ROUTES.ARTISAN_CRAFTS },
+      { label: "Làng nghề", icon: MapPin, to: ROUTES.ARTISAN_VILLAGES },
       { label: "Câu chuyện văn hóa", icon: BookOpen, to: ROUTES.ARTISAN_STORY },
       { label: "Sản phẩm của tôi", icon: Package, to: ROUTES.ARTISAN_ADD_PRODUCT },
       { label: "Thư viện hình ảnh & video", icon: Image, to: ROUTES.ARTISAN_MEDIA },
@@ -100,28 +103,10 @@ export default function ArtisanLayout() {
   }).formatToParts(new Date());
   const currentDate = `${dateParts.find((part) => part.type === "weekday")?.value}, ${dateParts.find((part) => part.type === "day")?.value}/${dateParts.find((part) => part.type === "month")?.value}/${dateParts.find((part) => part.type === "year")?.value}`;
   const userName = authUser?.name || "Nghệ nhân";
-  const avatarUrl = authUser?.avatarUrl || authUser?.avatar || authUser?.anh_dai_dien;
+  const savedAvatarUrl = authUser?.avatarUrl || authUser?.avatar || authUser?.anh_dai_dien;
+  const avatarUrl = savedAvatarUrl ? getProfileImageUrl(savedAvatarUrl) : "";
   const isDashboard = location.pathname === ROUTES.ARTISAN_DASHBOARD;
-  const breadcrumbItems = location.pathname === ROUTES.ARTISAN_EXPERIENCES
-    ? [
-      { label: "Tổng quan", to: ROUTES.ARTISAN_DASHBOARD },
-      { label: "Hoạt động trải nghiệm", to: ROUTES.ARTISAN_EXPERIENCES },
-      { label: "Danh sách hoạt động", current: true },
-    ]
-    : location.pathname === ROUTES.ARTISAN_EXPERIENCE_CREATE
-      ? [
-        { label: "Tổng quan", to: ROUTES.ARTISAN_DASHBOARD },
-        { label: "Hoạt động trải nghiệm", to: ROUTES.ARTISAN_EXPERIENCES },
-        { label: "Thêm hoạt động mới", current: true },
-      ]
-      : [
-        { label: "Tổng quan", to: ROUTES.ARTISAN_DASHBOARD },
-        {
-          label: navigationGroups.flatMap((group) => group.items)
-            .find((item) => item.to === location.pathname)?.label || "Không gian nghệ nhân",
-          current: true,
-        },
-      ];
+  const isCompactHeader = !isDashboard;
 
   useEffect(() => {
     const syncUser = () => setAuthUser(readStoredUser());
@@ -302,7 +287,7 @@ export default function ArtisanLayout() {
         </aside>
 
         <div className="artisan-main">
-          <header className="artisan-header">
+          <header className={`artisan-header${isCompactHeader ? " artisan-header-icons-only" : ""}`}>
             <button
               className="artisan-mobile-menu"
               type="button"
@@ -311,24 +296,11 @@ export default function ArtisanLayout() {
             >
               <Menu size={20} />
             </button>
-            {isDashboard ? (
+            {isDashboard && (
               <div className="artisan-header-greeting">
                 <h1>Xin chào {userName}!</h1>
-                <span>Chào mừng bạn trở lại với Tinh Hoa Việt</span>
+                
               </div>
-            ) : (
-              <nav className="artisan-header-breadcrumb" aria-label="Điều hướng">
-                {breadcrumbItems.map((item, index) => (
-                  <span className="artisan-header-breadcrumb-part" key={`${item.label}-${index}`}>
-                    {index > 0 && <span className="artisan-header-breadcrumb-separator">/</span>}
-                    {item.current ? (
-                      <strong aria-current="page">{item.label}</strong>
-                    ) : (
-                      <NavLink to={item.to}>{item.label}</NavLink>
-                    )}
-                  </span>
-                ))}
-              </nav>
             )}
             <div className="artisan-header-actions">
               {isDashboard && (
@@ -345,7 +317,7 @@ export default function ArtisanLayout() {
                   aria-expanded={notificationOpen}
                   onClick={toggleNotifications}
                 >
-                  <Bell size={17} />
+                  <Bell size={isCompactHeader ? 19 : 17} />
                   {unreadNotificationCount > 0 && (
                     <span className="artisan-notification-count">
                       {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
@@ -382,27 +354,21 @@ export default function ArtisanLayout() {
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={isUserMenuOpen}
-                  aria-label={isDashboard ? undefined : "Tài khoản nghệ nhân"}
+                  aria-label={`Menu tài khoản nghệ nhân, ${userName}`}
                   onClick={() => setIsUserMenuOpen((open) => !open)}
                 >
                   {avatarUrl
                     ? <img className="artisan-avatar" src={avatarUrl} alt="" />
                     : <span className="artisan-avatar artisan-avatar-fallback" aria-hidden="true">{userName.charAt(0)}</span>}
-                  {isDashboard && (
-                    <>
-                      <span>{userName}</span>
-                      <ChevronDown size={14} />
-                    </>
-                  )}
+                  <span>{userName}</span>
+                  <ChevronDown size={14} />
                 </button>
                 {isUserMenuOpen && (
                   <div className="artisan-user-dropdown" role="menu">
-                    {isDashboard && (
-                      <div className="artisan-user-dropdown-heading">
-                        <strong>{userName}</strong>
-                        {authUser?.email && <span>{authUser.email}</span>}
-                      </div>
-                    )}
+                    <div className="artisan-user-dropdown-heading">
+                      <strong>{userName}</strong>
+                      {authUser?.email && <span>{authUser.email}</span>}
+                    </div>
                     <NavLink
                       className="artisan-user-dropdown-item"
                       to={ROUTES.ARTISAN_PROFILE}

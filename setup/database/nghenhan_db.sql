@@ -122,10 +122,16 @@ CREATE TABLE lang_nghe (
     ma_ln            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ten_ln           VARCHAR(150) NOT NULL,
     dia_chi_ln       VARCHAR(255),
+    xa_phuong        VARCHAR(100),
+    quan_huyen       VARCHAR(100),
     tinh_thanh_pho   VARCHAR(100) NOT NULL,
     lich_su_ln       TEXT,
     gioi_thieu_ln    TEXT,
+    hoat_dong_san_xuat TEXT,
+    gia_tri_van_hoa  TEXT,
+    thong_tin_tham_quan TEXT,
     anh_dai_dien     VARCHAR(500),
+    video_url        VARCHAR(500),
     ngay_tao         TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_lang_nghe UNIQUE (ten_ln, tinh_thanh_pho)
 );
@@ -133,15 +139,33 @@ CREATE TABLE lang_nghe (
 CREATE TABLE nghe_truyen_thong (
     ma_nghe             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ten_nghe            VARCHAR(150) NOT NULL UNIQUE,
+    danh_muc_nghe       VARCHAR(150),
     mo_ta               TEXT,
     nguon_goc           TEXT,
     quy_trinh_thuc_hien TEXT,
     gia_tri_van_hoa     TEXT,
+    dac_trung_nghe      TEXT,
     anh_dai_dien        VARCHAR(500),
+    video_url           VARCHAR(500),
     trang_thai_hoat_dong VARCHAR(20) NOT NULL DEFAULT 'hoat_dong',
     CONSTRAINT ck_nghe_trang_thai CHECK (trang_thai_hoat_dong IN ('hoat_dong', 'tam_ngung'))
 );
 
+ALTER TABLE nghe_nhan
+    ADD COLUMN ma_nghe_chinh BIGINT
+        REFERENCES nghe_truyen_thong (ma_nghe) ON DELETE SET NULL;
+
+ALTER TABLE nghe_nhan
+  ADD COLUMN IF NOT EXISTS ma_nghe_chinh BIGINT
+  REFERENCES nghe_truyen_thong(ma_nghe) ON DELETE SET NULL;
+
+UPDATE nghe_nhan nn
+SET ma_nghe_chinh = (
+  SELECT min(nnn.ma_nghe)
+  FROM nghe_nhan_nghe nnn
+  WHERE nnn.ma_nn = nn.ma_nn
+)
+WHERE nn.ma_nghe_chinh IS NULL;
 -- Nghệ nhân <-> Nghề (N-N): "được giữ gìn"
 CREATE TABLE nghe_nhan_nghe (
     ma_nn      BIGINT NOT NULL REFERENCES nghe_nhan (ma_nn) ON DELETE CASCADE,
@@ -259,6 +283,7 @@ CREATE TABLE da_phuong_tien (
     duong_dan_tep VARCHAR(500) NOT NULL,
     chu_thich    VARCHAR(500),
     ngay_tai_len TIMESTAMPTZ NOT NULL DEFAULT now(),
+    trang_thai_hien_thi BOOLEAN NOT NULL DEFAULT true,
 
 /*cloudinary_public_id: mã định danh file trên Cloudinary.
 cloudinary_resource_type: loại tài nguyên Cloudinary (image, video hoặc raw)*/

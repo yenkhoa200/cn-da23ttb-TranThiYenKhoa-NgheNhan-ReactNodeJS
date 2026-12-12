@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ROUTES } from "../../routes/path.js";
 
 const tabs = [
   ["Giới thiệu", Compass],
@@ -71,7 +72,7 @@ function VillageActivities({ activities }) {
   );
 }
 
-export default function TouristVillageDetail({ village, artisans, products, activities, favoriteIds, onFavorite, onNotice }) {
+export default function TouristVillageDetail({ village, artisans, products, activities, favoriteIds, onFavorite, onNotice, homeRoute = ROUTES.TOURIST }) {
   const [activeTab, setActiveTab] = useState("Giới thiệu");
   const [photo, setPhoto] = useState(0);
 
@@ -112,7 +113,7 @@ export default function TouristVillageDetail({ village, artisans, products, acti
   return (
     <div className="tourist-village-detail-page">
       <div className="tourist-village-breadcrumb">
-        <Link to="/tourist">Trang chủ</Link><span>›</span><Link to="/tourist/crafts">Làng nghề</Link><span>›</span>{village.title}
+        <Link to={homeRoute}>Trang chủ</Link><span>›</span><Link to="/tourist/crafts">Làng nghề</Link><span>›</span>{village.title}
       </div>
 
       <section className="tourist-village-detail-hero" style={{ "--village-hero-image": `url("${village.featuredImage || village.image}")` }}>

@@ -17,6 +17,7 @@ const touristContentService = {
   getArtisans: () => request("artisans"),
   getStories: () => request("stories"),
   getTraditionalCrafts: () => request("traditional-crafts"),
+  getVillages: () => request("villages"),
 };
 
 export default touristContentService;

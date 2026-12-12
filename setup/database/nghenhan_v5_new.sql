@@ -140,10 +140,16 @@ CREATE TABLE lang_nghe (
     ma_ln            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ten_ln           VARCHAR(150) NOT NULL,
     dia_chi_ln       VARCHAR(255),
+    xa_phuong        VARCHAR(100),
+    quan_huyen       VARCHAR(100),
     tinh_thanh_pho   VARCHAR(100) NOT NULL,
     lich_su_ln       TEXT,
     gioi_thieu_ln    TEXT,
+    hoat_dong_san_xuat TEXT,
+    gia_tri_van_hoa  TEXT,
+    thong_tin_tham_quan TEXT,
     anh_dai_dien     VARCHAR(500),
+    video_url        VARCHAR(500),
     ngay_tao         TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT uq_lang_nghe UNIQUE (ten_ln, tinh_thanh_pho)
 );
@@ -151,14 +157,21 @@ CREATE TABLE lang_nghe (
 CREATE TABLE nghe_truyen_thong (
     ma_nghe             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ten_nghe            VARCHAR(150) NOT NULL UNIQUE,
+    danh_muc_nghe       VARCHAR(150),
     mo_ta               TEXT,
     nguon_goc           TEXT,
     quy_trinh_thuc_hien TEXT,
     gia_tri_van_hoa     TEXT,
+    dac_trung_nghe      TEXT,
     anh_dai_dien        VARCHAR(500),
+    video_url           VARCHAR(500),
     trang_thai_hoat_dong VARCHAR(20) NOT NULL DEFAULT 'hoat_dong',
     CONSTRAINT ck_nghe_trang_thai CHECK (trang_thai_hoat_dong IN ('hoat_dong', 'tam_ngung'))
 );
+
+ALTER TABLE nghe_nhan
+    ADD COLUMN ma_nghe_chinh BIGINT
+        REFERENCES nghe_truyen_thong (ma_nghe) ON DELETE SET NULL;
 
 -- Nghệ nhân <-> Nghề (N-N): "được giữ gìn"
 CREATE TABLE nghe_nhan_nghe (
@@ -181,6 +194,32 @@ CREATE TABLE lang_nghe_nghe (
     ma_nghe BIGINT NOT NULL REFERENCES nghe_truyen_thong (ma_nghe) ON DELETE CASCADE,
     PRIMARY KEY (ma_ln, ma_nghe)
 );
+
+CREATE TABLE IF NOT EXISTS de_nghi_nghe (
+  ma_de_nghi BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ma_nn BIGINT NOT NULL REFERENCES tai_khoan(ma_tk) ON DELETE CASCADE,
+  ten_nghe VARCHAR(150) NOT NULL,
+  danh_muc_nghe TEXT,
+  mo_ta TEXT,
+  lich_su_nguon_goc TEXT,
+  gia_tri_van_hoa TEXT,
+  quy_trinh_san_xuat TEXT,
+  dac_trung_nghe TEXT,
+  anh_dai_dien VARCHAR(500),
+  nam_bat_dau SMALLINT CHECK (nam_bat_dau BETWEEN 1900 AND 2100),
+  qua_trinh_lam_nghe TEXT,
+  trang_thai VARCHAR(20) NOT NULL DEFAULT 'cho_duyet'
+    CHECK (trang_thai IN ('cho_duyet', 'da_duyet', 'tu_choi')),
+  ly_do_tu_choi TEXT,
+  ma_quan_tri_xu_ly BIGINT REFERENCES tai_khoan(ma_tk) ON DELETE SET NULL,
+  ngay_xu_ly TIMESTAMPTZ,
+  ngay_tao TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ngay_cap_nhat TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_de_nghi_nghe_cho_duyet
+  ON de_nghi_nghe (ma_nn, lower(ten_nghe))
+  WHERE trang_thai = 'cho_duyet';
 
 -- =====================================================================
 -- 3. SẢN PHẨM, NỘI DUNG VĂN HÓA, HOẠT ĐỘNG TRẢI NGHIỆM
@@ -258,17 +297,7 @@ ADD CONSTRAINT ck_nd_loai CHECK (loai_nd IN (
     'quy_trinh_ky_thuat',
     'phong_tuc_le_hoi',
 	'khac'
-));/*
-UPDATE nd_van_hoa
-SET loai_nd = CASE loai_nd
-    WHEN 'cau_chuyen' THEN 'cau_chuyen_nghe'
-    WHEN 'kien_thuc' THEN 'gia_tri_van_hoa'
-    WHEN 'phong_tuc' THEN 'phong_tuc_le_hoi'
-    WHEN 'ky_thuat' THEN 'quy_trinh_ky_thuat'
-    WHEN 'khac' THEN 'khac'
-    ELSE loai_nd
-END;
-*/
+));
 CREATE TABLE hoat_dong_trai_nghiem (
     ma_hd            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ma_nn            BIGINT NOT NULL REFERENCES nghe_nhan (ma_nn) ON DELETE CASCADE,   -- nghệ nhân phụ trách
@@ -301,6 +330,7 @@ CREATE TABLE da_phuong_tien (
     duong_dan_tep VARCHAR(500) NOT NULL,
     chu_thich    VARCHAR(500),
     ngay_tai_len TIMESTAMPTZ NOT NULL DEFAULT now(),
+    trang_thai_hien_thi BOOLEAN NOT NULL DEFAULT true,
 
 /*cloudinary_public_id: mã định danh file trên Cloudinary.
 cloudinary_resource_type: loại tài nguyên Cloudinary (image, video hoặc raw)*/
@@ -436,6 +466,9 @@ CREATE TABLE danh_gia (
     ma_nd BIGINT REFERENCES nd_van_hoa(ma_nd) ON DELETE CASCADE,
     ma_hd BIGINT REFERENCES hoat_dong_trai_nghiem(ma_hd) ON DELETE CASCADE
 );
+
+
+
 
 TRUNCATE TABLE danh_gia RESTART IDENTITY CASCADE;
 /*

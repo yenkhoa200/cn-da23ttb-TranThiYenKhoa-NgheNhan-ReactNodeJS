@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
+import productCategories from "../../utils/productCategories.js";
 
 const formatPrice = (price) => `${Number(price || 0).toLocaleString("vi-VN")}₫`;
 
@@ -53,7 +54,10 @@ export default function TouristProductPages({ products, crafts, favoriteIds, onF
   const [category, setCategory] = useState("Tất cả sản phẩm");
   const [villageId, setVillageId] = useState("Tất cả làng nghề");
   const [sort, setSort] = useState("Mới nhất");
-  const categories = [...new Set(products.map((product) => product.category))];
+  const categories = [...new Set([
+    ...productCategories,
+    ...products.map((product) => product.category).filter(Boolean),
+  ])];
 
   const filteredProducts = useMemo(() => {
     let result = products.filter((product) => {
@@ -122,25 +126,6 @@ export default function TouristProductPages({ products, crafts, favoriteIds, onF
 
         <div className="tourist-products-layout">
           <aside className="tourist-products-sidebar">
-            <section className="tourist-products-category-panel">
-              <h2>Danh mục sản phẩm</h2>
-              <button
-                type="button"
-                className={category === "Tất cả sản phẩm" ? "active" : ""}
-                onClick={() => setCategory("Tất cả sản phẩm")}
-              >✿ <span>Tất cả sản phẩm</span></button>
-              {categories.map((item, index) => (
-                <button
-                  type="button"
-                  className={category === item ? "active" : ""}
-                  key={item}
-                  onClick={() => setCategory(item)}
-                >
-                  {["◉", "❋", "⌂", "✧", "❀"][index % 5]} <span>{item}</span>
-                </button>
-              ))}
-            </section>
-
             <section className="tourist-products-villages-panel">
               <h2>Làng nghề nổi bật</h2>
               {crafts.slice(0, 3).map((village) => (

@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { ROUTES } from "../../routes/path.js";
 
 const tabs = [
   ["Giới thiệu", Compass],
@@ -22,7 +23,7 @@ const tabs = [
   ["Địa phương & nghệ nhân", Users],
 ];
 
-export default function TouristTraditionalCraftDetail({ craft, favoriteIds, onFavorite, onNotice }) {
+export default function TouristTraditionalCraftDetail({ craft, favoriteIds, onFavorite, onNotice, homeRoute = ROUTES.TOURIST }) {
   const [activeTab, setActiveTab] = useState("Giới thiệu");
 
   if (!craft) {
@@ -49,7 +50,7 @@ export default function TouristTraditionalCraftDetail({ craft, favoriteIds, onFa
   return (
     <div className="tourist-village-detail-page tourist-traditional-detail-page">
       <div className="tourist-village-breadcrumb">
-        <Link to="/tourist">Trang chủ</Link><span>›</span>
+        <Link to={homeRoute}>Trang chủ</Link><span>›</span>
         <Link to="/tourist/traditional-crafts">Nghề truyền thống</Link><span>›</span>{craft.name}
       </div>
 

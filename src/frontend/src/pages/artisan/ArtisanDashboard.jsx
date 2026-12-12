@@ -21,6 +21,12 @@ import productService from "../../services/productService.js";
 import "../../styles/ArtisanDashboard.css";
 
 const recentItemLimit = 5;
+const dataSourceLabels = {
+  products: "Sản phẩm",
+  stories: "Câu chuyện văn hóa",
+  experiences: "Hoạt động trải nghiệm",
+  reviews: "Đánh giá",
+};
 
 function getStatusLabel(status) {
   const labels = {
@@ -83,25 +89,37 @@ export default function ArtisanDashboard() {
     experiences: [],
     reviews: [],
   });
+  const [loadErrors, setLoadErrors] = useState({});
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
   const [showAllRecent, setShowAllRecent] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
+    const sources = ["products", "stories", "experiences", "reviews"];
+    Promise.allSettled([
       productService.getMine(),
       artisanStoryService.list(),
       artisanExperienceService.list(),
       artisanProfileService.getReviews(),
     ])
-      .then(([products, stories, experiences, reviews]) => {
+      .then((results) => {
         if (!active) return;
-        setDashboardData({ products, stories, experiences, reviews });
-        setLoadError("");
-      })
-      .catch((error) => {
-        if (active) setLoadError(error.message);
+        const nextData = { products: [], stories: [], experiences: [], reviews: [] };
+        const nextErrors = {};
+
+        results.forEach((result, index) => {
+          const source = sources[index];
+          if (result.status === "fulfilled" && Array.isArray(result.value)) {
+            nextData[source] = result.value;
+          } else {
+            nextErrors[source] = result.status === "rejected"
+              ? result.reason?.message || "Không thể tải dữ liệu."
+              : "Máy chủ trả về dữ liệu không đúng định dạng.";
+          }
+        });
+
+        setDashboardData(nextData);
+        setLoadErrors(nextErrors);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -157,6 +175,7 @@ export default function ArtisanDashboard() {
       detail: "Đang hiển thị",
       icon: Package,
       tone: "terracotta",
+      source: "products",
     },
     {
       label: "Câu chuyện văn hóa",
@@ -164,6 +183,7 @@ export default function ArtisanDashboard() {
       detail: `${publishedStoryCount} đã đăng`,
       icon: BookOpen,
       tone: "green",
+      source: "stories",
     },
     {
       label: "Hoạt động trải nghiệm",
@@ -171,6 +191,7 @@ export default function ArtisanDashboard() {
       detail: `${openExperienceCount} đang mở`,
       icon: CalendarDays,
       tone: "terracotta",
+      source: "experiences",
     },
     {
       label: "Đánh giá và nhận xét",
@@ -178,9 +199,15 @@ export default function ArtisanDashboard() {
       detail: "Đã được duyệt",
       icon: Star,
       tone: "green",
+      source: "reviews",
     },
   ];
   const visibleRecentItems = showAllRecent ? recentItems : recentItems.slice(0, recentItemLimit);
+  const loadError = Object.entries(loadErrors)
+    .map(([source, message]) => `${dataSourceLabels[source]}: ${message}`)
+    .join(" · ");
+  const recentContentLoadFailed = ["products", "stories", "experiences"]
+    .some((source) => Boolean(loadErrors[source]));
 
   return (
     <main className="artisan-dashboard-page">
@@ -212,12 +239,15 @@ export default function ArtisanDashboard() {
       </section>
 
       <section className="artisan-stats-grid" aria-label="Tổng quan nội dung">
-        {stats.map(({ label, value, detail, icon: Icon, tone }) => (
+        {stats.map(({ label, value, detail, icon: Icon, tone, source }) => (
           <article className={`artisan-stat-card artisan-stat-${tone}`} key={label}>
             <span className="artisan-stat-icon"><Icon size={19} /></span>
             <div className="artisan-stat-copy">
               <span>{label}</span>
-              <div><strong>{loading ? "—" : value}</strong><small>{loading ? "Đang tải" : detail}</small></div>
+              <div>
+                <strong>{loading || loadErrors[source] ? "—" : value}</strong>
+                <small>{loading ? "Đang tải" : loadErrors[source] ? "Không tải được" : detail}</small>
+              </div>
             </div>
           </article>
         ))}
@@ -271,18 +301,27 @@ export default function ArtisanDashboard() {
                 </button>
               )}
             </div>
-            {loadError && <p className="artisan-dashboard-error" role="alert">{loadError}</p>}
+            {loadError && <p className="artisan-dashboard-error" role="alert">Không tải được một số dữ liệu: {loadError}</p>}
             {loading ? (
               <p className="artisan-dashboard-message" role="status">Đang tải số liệu và nội dung...</p>
             ) : recentItems.length === 0 ? (
               <div className="artisan-empty-state">
                 <span className="artisan-empty-illustration"><BookOpen size={36} /></span>
-                <h3>Chưa có nội dung để hiển thị</h3>
-                <p>Hãy bắt đầu đăng một sản phẩm, câu chuyện hoặc hoạt động mới nhé!</p>
-                <Link className="artisan-primary-button" to={ROUTES.ARTISAN_ADD_PRODUCT}>
-                  <Plus size={15} />
-                  Thêm nội dung mới
-                </Link>
+                {recentContentLoadFailed ? (
+                  <>
+                    <h3>Không tải được nội dung gần đây</h3>
+                    <p>Hãy thử tải lại trang sau khi kiểm tra kết nối máy chủ.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3>Chưa có nội dung để hiển thị</h3>
+                    <p>Hãy bắt đầu đăng một sản phẩm, câu chuyện hoặc hoạt động mới nhé!</p>
+                    <Link className="artisan-primary-button" to={ROUTES.ARTISAN_ADD_PRODUCT}>
+                      <Plus size={15} />
+                      Thêm nội dung mới
+                    </Link>
+                  </>
+                )}
               </div>
             ) : (
               <div className="artisan-recent-list">

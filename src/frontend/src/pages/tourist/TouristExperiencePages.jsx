@@ -11,25 +11,25 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import SearchFilterBar from "../../components/common/SearchFilterBar.jsx";
+import { normalizeTouristCity, touristCityOptions } from "../../utils/touristCities.js";
 
 const activityRoute = (activity) => `/tourist/activity/${activity.id}`;
+const activityCity = (activity) => activity.province
+  || activity.place.split(",").at(-1).trim();
 
 export function ActivityListing({ activities, favoriteIds, onFavorite, query, onQuery }) {
-  const [category, setCategory] = useState("Tất cả loại hình");
   const [place, setPlace] = useState("Tất cả địa điểm");
   const [duration, setDuration] = useState("Thời gian");
-  const categories = [...new Set(activities.map((activity) => activity.category))];
-  const places = [...new Set(activities.map((activity) => activity.place.split(",")[0]))];
   const filteredActivities = activities.filter((activity) => {
     const matchesQuery = `${activity.title} ${activity.category} ${activity.place}`
       .toLocaleLowerCase("vi")
       .includes(query.trim().toLocaleLowerCase("vi"));
-    const matchesCategory = category === "Tất cả loại hình" || activity.category === category;
-    const matchesPlace = place === "Tất cả địa điểm" || activity.place.startsWith(place);
+    const matchesPlace = place === "Tất cả địa điểm"
+      || normalizeTouristCity(activityCity(activity)) === normalizeTouristCity(place);
     const matchesDuration = duration === "Thời gian"
       || (duration === "Dưới 2 giờ" && activity.durationHours < 2)
       || (duration === "Từ 2 giờ" && activity.durationHours >= 2);
-    return matchesQuery && matchesCategory && matchesPlace && matchesDuration;
+    return matchesQuery && matchesPlace && matchesDuration;
   });
 
   return (
@@ -56,19 +56,11 @@ export function ActivityListing({ activities, favoriteIds, onFavorite, query, on
           searchLabel="Tìm kiếm hoạt động trải nghiệm"
         >
           <div className="tourist-activities-selects tourist-artisans-selects">
-            <label className={category !== "Tất cả loại hình" ? "has-selection" : ""}>
-              <span className="tourist-activities-select-icon">✿</span>
-              <select aria-label="Lọc theo loại hình" value={category} onChange={(event) => setCategory(event.target.value)}>
-                <option>Tất cả loại hình</option>
-                {categories.map((option) => <option key={option}>{option}</option>)}
-              </select>
-              <ChevronDown size={14} aria-hidden="true" />
-            </label>
             <label className={place !== "Tất cả địa điểm" ? "has-selection" : ""}>
               <MapPin className="tourist-artisans-option-icon" size={16} aria-hidden="true" />
-              <select aria-label="Lọc theo địa điểm" value={place} onChange={(event) => setPlace(event.target.value)}>
+              <select aria-label="Lọc theo tỉnh/thành phố" value={place} onChange={(event) => setPlace(event.target.value)}>
                 <option>Tất cả địa điểm</option>
-                {places.map((option) => <option key={option}>{option}</option>)}
+                {touristCityOptions.map((option) => <option key={option}>{option}</option>)}
               </select>
               <ChevronDown size={14} aria-hidden="true" />
             </label>

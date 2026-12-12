@@ -149,8 +149,7 @@
   gap: 8px;
 }
 
-.artisan-craft-search,
-.artisan-craft-filter {
+.artisan-craft-search {
   display: flex;
   height: 36px;
   align-items: center;
@@ -162,8 +161,7 @@
   color: var(--artisan-muted);
 }
 
-.artisan-craft-search input,
-.artisan-craft-filter select {
+.artisan-craft-search input {
   width: 100%;
   min-width: 0;
   border: 0;
@@ -176,8 +174,6 @@
 
 .artisan-craft-search { width: min(250px, 24vw); }
 .artisan-craft-search input::placeholder { color: #9b998f; }
-.artisan-craft-filter { width: 112px; }
-.artisan-craft-filter select { cursor: pointer; }
 
 .artisan-craft-list {
   display: flex;
@@ -262,23 +258,6 @@
   gap: 4px;
 }
 
-.artisan-craft-details {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 10px;
-  padding: 10px;
-  border-left: 3px solid #648467;
-  border-radius: 0 7px 7px 0;
-  background: #f5f7f1;
-  color: #55584f;
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.artisan-craft-details p { margin: 0; }
-.artisan-craft-details a { color: #315d4c; font-weight: 600; }
-
 .artisan-craft-actions {
   display: flex;
   flex-direction: column;
@@ -323,6 +302,12 @@
 }
 
 .artisan-craft-view:hover { background: #f1f5ed; }
+
+.artisan-village-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
 .artisan-craft-remove {
   border-color: #eee5e0;
@@ -475,6 +460,172 @@
 
 .artisan-craft-preservation-note a { color: #315d4c; font-weight: 700; }
 
+.artisan-craft-modal-backdrop {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  padding: 18px;
+  place-items: center;
+  background: rgb(25 31 26 / 62%);
+  inset: 0;
+  backdrop-filter: blur(3px);
+}
+
+.artisan-craft-modal {
+  width: min(820px, 100%);
+  max-height: min(860px, 92vh);
+  overflow: auto;
+  border: 1px solid #e8dfd0;
+  border-radius: 16px;
+  background: #fffefa;
+  box-shadow: 0 24px 70px rgb(18 27 20 / 25%);
+}
+
+.artisan-craft-modal-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 19px 22px;
+  border-bottom: 1px solid #ece8df;
+  background: rgb(255 254 250 / 96%);
+  backdrop-filter: blur(8px);
+}
+
+.artisan-craft-modal-heading .artisan-crafts-eyebrow { color: #638157; }
+
+.artisan-craft-modal-heading h2 {
+  margin: 6px 0 0;
+  color: #2e322c;
+  font-size: clamp(20px, 3vw, 27px);
+}
+
+.artisan-craft-modal-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 1px solid #e7e2d8;
+  border-radius: 50%;
+  background: #fff;
+  color: #596552;
+  cursor: pointer;
+}
+
+.artisan-craft-modal-close:hover { background: #f1f5ed; }
+
+.artisan-craft-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+}
+
+.artisan-craft-modal-intro {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.artisan-craft-modal-image {
+  display: grid;
+  min-height: 180px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #e8eddf, #f4e8d8);
+  color: #54745a;
+}
+
+.artisan-craft-modal-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+  max-height: 250px;
+  object-fit: cover;
+}
+
+.artisan-craft-modal-intro > div:last-child > p {
+  margin: 12px 0;
+  color: #65675e;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.artisan-craft-modal-intro .artisan-craft-status {
+  width: fit-content;
+  padding: 0 11px;
+}
+
+.artisan-craft-modal-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.artisan-craft-modal-details article {
+  padding: 14px;
+  border: 1px solid #ebe9e1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.artisan-craft-modal-details h3 {
+  margin: 0 0 7px;
+  color: #386d4d;
+  font-size: 13px;
+}
+
+.artisan-craft-modal-details p {
+  margin: 0;
+  color: #5f6259;
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.artisan-craft-modal-details p + p { margin-top: 4px; }
+
+.artisan-craft-modal-empty {
+  grid-column: 1 / -1;
+  padding: 13px;
+  color: #747469;
+  font-size: 12px;
+}
+
+.artisan-craft-modal-video-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px;
+  border: 1px solid #ebe9e1;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.artisan-craft-modal-video-section h3 {
+  margin: 0;
+  color: #386d4d;
+  font-size: 13px;
+}
+
+.artisan-craft-modal-video-player {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 9px;
+  background: #171a17;
+}
+
 @media (max-width: 1050px) {
   .artisan-crafts-content { grid-template-columns: minmax(0, 1fr) 270px; }
   .artisan-craft-card { grid-template-columns: 140px minmax(0, 1fr) 108px; gap: 10px; }
@@ -488,6 +639,7 @@
   .artisan-craft-select-panel { order: -1; }
   .artisan-craft-card { grid-template-columns: 130px minmax(0, 1fr); }
   .artisan-craft-actions { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  .artisan-village-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .artisan-craft-status { padding: 0 10px; }
   .artisan-craft-view, .artisan-craft-remove { padding: 5px 10px; }
 }
@@ -504,9 +656,18 @@
   .artisan-craft-list-panel, .artisan-craft-select-panel { padding: 12px; }
   .artisan-craft-controls { width: 100%; }
   .artisan-craft-search { flex: 1; width: auto; }
-  .artisan-craft-filter { flex: 0 0 105px; }
   .artisan-craft-card { grid-template-columns: 1fr; }
   .artisan-craft-photo, .artisan-craft-photo img { height: 165px; }
   .artisan-craft-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .artisan-craft-status { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+  .artisan-craft-modal-backdrop { padding: 10px; }
+  .artisan-craft-modal { max-height: 94vh; border-radius: 12px; }
+  .artisan-craft-modal-heading, .artisan-craft-modal-body { padding: 15px; }
+  .artisan-craft-modal-intro { grid-template-columns: 1fr; gap: 13px; }
+  .artisan-craft-modal-image { min-height: 150px; }
+  .artisan-craft-modal-image img { min-height: 150px; max-height: 200px; }
+  .artisan-craft-modal-details { grid-template-columns: 1fr; }
 }

@@ -23,6 +23,7 @@ async function request(path, { method = "GET", body } = {}) {
 
 const artisanCraftService = {
   getAll: () => request(""),
+  getRequests: () => request("/requests"),
   create: (data) => request("/custom", {
     method: "POST",
     body: data,

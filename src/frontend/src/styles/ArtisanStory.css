@@ -112,6 +112,19 @@
   outline: none;
 }
 
+.title-textarea,
+.story-summary-group textarea,
+.story-section-card > .editor-content,
+.story-submit-bar button {
+  font-family: var(--font-sans, "Time New Roman", "Segoe UI", sans-serif);
+}
+
+.story-summary-group textarea,
+.story-section-card > .editor-content {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
 .title-textarea {
   min-height: 42px;
   resize: vertical;
@@ -442,12 +455,27 @@
 }
 
 .upload-video-btn {
-  padding: 9px 10px;
-  border: 1px solid var(--story-border);
-  border-radius: 5px;
-  background: #f3f4ef;
-  font-size: 10px;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 9px;
+  background: #315d4c;
+  color: #fffefa;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.upload-video-btn:hover {
+  background: #244b3d;
 }
 
 .auto-recognize {
@@ -569,10 +597,14 @@
 
 .btn-preview,
 .btn-publish {
+  display: inline-flex;
   min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 9px 13px;
   border-radius: 24px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -611,11 +643,17 @@
 }
 
 .story-summary-group label,
+.story-content-label,
+.story-submit-bar .btn-preview {
+  font-family: var(--font-sans, "Be Vietnam Pro", "Segoe UI", sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.story-summary-group label,
 .story-content-label {
   display: block;
   margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 800;
 }
 
 .story-summary-group textarea {
@@ -654,7 +692,7 @@
 }
 
 .upload-box input,
-.upload-video-btn input {
+.story-video-file-input {
   display: none;
 }
 

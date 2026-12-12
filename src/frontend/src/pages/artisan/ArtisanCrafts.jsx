@@ -10,15 +10,17 @@ import {
   Plus,
   Search,
   Sprout,
-  Trash2,
   Wrench,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import artisanCraftService from "../../services/artisanCraftService.js";
-import artisanProfileService, { getProfileImageUrl } from "../../services/artisanProfileService.js";
+import { getProfileImageUrl } from "../../services/artisanProfileService.js";
 import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
 import { ROUTES } from "../../routes/path.js";
+import craftCategories from "../../utils/craftCategories.js";
+import { getYouTubeVideoId } from "../../utils/youtube.js";
 import "../../styles/ArtisanCraft.css";
 
 const PAGE_SIZE = 5;
@@ -30,30 +32,53 @@ function isActiveCraft(status) {
 export default function ArtisanCrafts() {
   const [crafts, setCrafts] = useState([]);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
   const [startYear, setStartYear] = useState("");
   const [craftName, setCraftName] = useState("");
+  const [craftCategory, setCraftCategory] = useState("");
   const [careerJourney, setCareerJourney] = useState("");
   const [craftDescription, setCraftDescription] = useState("");
   const [originProcess, setOriginProcess] = useState("");
   const [culturalValue, setCulturalValue] = useState("");
-  const [expandedId, setExpandedId] = useState("");
+  const [detailCraft, setDetailCraft] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [requests, setRequests] = useState([]);
   const craftSelectRef = useRef(null);
+  const detailCloseRef = useRef(null);
+  const detailTriggerRef = useRef(null);
   const notify = useArtisanToast();
+
+  useEffect(() => {
+    if (!detailCraft) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    detailCloseRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setDetailCraft(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      detailTriggerRef.current?.focus();
+    };
+  }, [detailCraft]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       artisanCraftService.getAll(),
-      artisanProfileService.getProfile(),
+      artisanCraftService.getRequests(),
     ])
-      .then(([data, profile]) => {
+      .then(([data, requestItems]) => {
         if (!active) return;
         setCrafts(data);
-        setCraftName(profile.nghe_truyen_thong || "");
+        setCraftName("");
+        setRequests(Array.isArray(requestItems) ? requestItems : []);
       })
       .catch((error) => {
         if (active) notify(error.message, "error");
@@ -72,21 +97,19 @@ export default function ArtisanCrafts() {
     const query = search.trim().toLocaleLowerCase("vi");
     return crafts.filter((craft) => {
       const matchesSearch = !query
-        || `${craft.name} ${craft.description || ""} ${craft.villages || ""}`
+        || `${craft.name} ${craft.category || ""} ${craft.description || ""} ${craft.origin || ""} ${craft.technique || ""} ${craft.cultural_value || ""} ${craft.characteristics || ""} ${craft.villages || ""} ${craft.location || ""}`
           .toLocaleLowerCase("vi")
           .includes(query);
-      const matchesFilter = filter === "all"
-        || (filter === "selected" && craft.selected)
-        || (filter === "unselected" && !craft.selected);
-      return matchesSearch && matchesFilter;
+      return matchesSearch;
     });
-  }, [crafts, filter, search]);
+  }, [crafts, search]);
 
   const pageCount = Math.max(1, Math.ceil(filteredCrafts.length / PAGE_SIZE));
   const visiblePage = Math.min(currentPage, pageCount);
   const pageCrafts = filteredCrafts.slice((visiblePage - 1) * PAGE_SIZE, visiblePage * PAGE_SIZE);
   const relatedActivities = selectedCrafts.reduce((sum, craft) => sum + Number(craft.activity_count || 0), 0);
   const activeSelectedCrafts = selectedCrafts.filter((craft) => isActiveCraft(craft.status)).length;
+  const detailYouTubeId = detailCraft ? getYouTubeVideoId(detailCraft.video) : null;
 
   const handleSelect = async (event) => {
     event.preventDefault();
@@ -95,11 +118,16 @@ export default function ArtisanCrafts() {
       craftSelectRef.current?.focus();
       return;
     }
+    if (!craftCategory) {
+      notify("Hãy chọn lĩnh vực của nghề được đề nghị.", "error");
+      return;
+    }
 
     setIsSaving(true);
     try {
       await artisanCraftService.create({
         name: craftName,
+        category: craftCategory,
         startYear,
         careerJourney,
         description: craftDescription,
@@ -107,16 +135,19 @@ export default function ArtisanCrafts() {
         culturalValue,
       });
       const latestCrafts = await artisanCraftService.getAll();
+      const latestRequests = await artisanCraftService.getRequests();
       setCrafts(latestCrafts);
-      setFilter("all");
+      setRequests(latestRequests);
       setSearch("");
       setCurrentPage(1);
       setStartYear("");
+      setCraftName("");
+      setCraftCategory("");
       setCareerJourney("");
       setCraftDescription("");
       setOriginProcess("");
       setCulturalValue("");
-      notify("Đã thêm nghề vào hồ sơ cá nhân.");
+      notify("Đã gửi đề nghị thêm nghề và đang chờ Admin xét duyệt.");
     } catch (error) {
       notify(error.message, "error");
     } finally {
@@ -124,29 +155,13 @@ export default function ArtisanCrafts() {
     }
   };
 
-  const handleRemove = async (craft) => {
-    if (!window.confirm(`Bỏ "${craft.name}" khỏi danh sách nghề của bạn?`)) return;
-
-    try {
-      await artisanCraftService.remove(craft.id);
-      setCrafts((current) => current.map((item) => (
-        String(item.id) === String(craft.id)
-          ? { ...item, selected: false, start_year: null }
-          : item
-      )));
-      notify("Đã bỏ nghề khỏi hồ sơ cá nhân.");
-    } catch (error) {
-      notify(error.message, "error");
-    }
-  };
-
   return (
     <main className="artisan-crafts-page">
       <section className="artisan-crafts-banner">
         <div>
-          <span className="artisan-crafts-eyebrow">GÌN GIỮ · TIẾP NỐI · PHÁT TRIỂN</span>
-          <h1>Quản lý nghề truyền thống</h1>
-          <p>Chọn nghề bạn đang gìn giữ, tìm hiểu kỹ thuật và chia sẻ giá trị nghề Việt.</p>
+          {/*<span className="artisan-crafts-eyebrow">GÌN GIỮ · TIẾP NỐI · PHÁT TRIỂN</span>*/}
+          <h1>Nghề truyền thống</h1>
+          <p>Xem danh mục, kỹ thuật và thông tin nghề do Admin cung cấp.</p>
         </div>
       </section>
 
@@ -190,17 +205,6 @@ export default function ArtisanCrafts() {
                   aria-label="Tìm kiếm nghề truyền thống"
                 />
               </label>
-              <label className="artisan-craft-filter">
-                <span className="sr-only">Lọc nghề</span>
-                <select value={filter} onChange={(event) => {
-                  setFilter(event.target.value);
-                  setCurrentPage(1);
-                }}>
-                  <option value="all">Tất cả</option>
-                  <option value="selected">Nghề của tôi</option>
-                  <option value="unselected">Chưa lựa chọn</option>
-                </select>
-              </label>
             </div>
           </div>
 
@@ -216,45 +220,30 @@ export default function ArtisanCrafts() {
                       : <Sprout size={34} aria-hidden="true" />}
                   </div>
                   <div className="artisan-craft-info">
-                    <span className="artisan-craft-tag">Nghề truyền thống</span>
+                    <span className="artisan-craft-tag">{craft.category || "Nghề truyền thống"}</span>
                     <h3>{craft.name}</h3>
                     <p className="artisan-craft-description">{craft.description || "Chưa có mô tả cho nghề này."}</p>
                     <div className="artisan-craft-meta">
                       {craft.villages && <span><MapPin size={14} />{craft.villages}</span>}
-                      {craft.start_year && <span><CalendarDays size={14} />Gắn bó từ năm {craft.start_year}</span>}
+                      {craft.location && <span><MapPin size={14} />{craft.location}</span>}
                     </div>
-                    {expandedId === String(craft.id) && (
-                      <div className="artisan-craft-details">
-                        {craft.career_journey && <p><strong>Quá trình làm nghề:</strong> {craft.career_journey}</p>}
-                        {craft.origin && <p><strong>Nguồn gốc:</strong> {craft.origin}</p>}
-                        {craft.technique && <p><strong>Kỹ thuật và quy trình:</strong> {craft.technique}</p>}
-                        {craft.cultural_value && <p><strong>Giá trị văn hóa, gìn giữ và phát triển:</strong> {craft.cultural_value}</p>}
-                        {!craft.origin && !craft.technique && !craft.cultural_value && (
-                          <p>Danh mục chưa có thông tin chi tiết cho nghề này.</p>
-                        )}
-                        <Link to={ROUTES.ARTISAN_PROFILE}>Cập nhật hành trình gìn giữ nghề trong hồ sơ cá nhân</Link>
-                      </div>
-                    )}
                   </div>
                   <div className="artisan-craft-actions">
-                    <span className={`artisan-craft-status${craft.selected ? " is-selected" : ""}`}>
+                    <span className={`artisan-craft-status${isActiveCraft(craft.status) ? " is-selected" : ""}`}>
                       <CircleCheck size={14} />
-                      {craft.selected
-                        ? (isActiveCraft(craft.status) ? "Đang theo đuổi" : "Đang ẩn toàn hệ thống")
-                        : (isActiveCraft(craft.status) ? "Đang hoạt động" : "Tạm ngưng")}
+                      {isActiveCraft(craft.status) ? "Đang hoạt động" : "Tạm ngưng"}
                     </span>
                     <button
                       type="button"
                       className="artisan-craft-view"
-                      onClick={() => setExpandedId((current) => current === String(craft.id) ? "" : String(craft.id))}
+                      aria-haspopup="dialog"
+                      onClick={(event) => {
+                        detailTriggerRef.current = event.currentTarget;
+                        setDetailCraft(craft);
+                      }}
                     >
-                      <Eye size={14} />{expandedId === String(craft.id) ? "Thu gọn" : "Xem kỹ thuật"}
+                      <Eye size={14} />Xem kỹ thuật
                     </button>
-                    {craft.selected && (
-                      <button type="button" className="artisan-craft-remove" onClick={() => handleRemove(craft)}>
-                        <Trash2 size={14} /> Bỏ lựa chọn
-                      </button>
-                    )}
                   </div>
                 </article>
               ))}
@@ -291,10 +280,23 @@ export default function ArtisanCrafts() {
         <aside className="artisan-craft-select-panel">
           <div className="artisan-craft-select-heading">
             <Sprout size={18} />
-            <h2>Thêm nghề vào hồ sơ</h2>
+            <h2>Đề nghị thêm nghề</h2>
           </div>
-          <p>Điền đầy đủ thông tin nghề truyền thống mà bạn đang thực hành hoặc gìn giữ.</p>
+          <p>Chỉ gửi đề nghị khi nghề bạn thực hành chưa có trong danh mục chung.</p>
           <form onSubmit={handleSelect}>
+            <label className="artisan-craft-select-label" htmlFor="craft-category">Lĩnh vực nghề <span>*</span></label>
+            <select
+              id="craft-category"
+              value={craftCategory}
+              onChange={(event) => setCraftCategory(event.target.value)}
+              required
+              disabled={isSaving}
+            >
+              <option value="">Chọn lĩnh vực nghề...</option>
+              {craftCategories.map((category) => (
+                <option value={category} key={category}>{category}</option>
+              ))}
+            </select>
             <label className="artisan-craft-select-label" htmlFor="craft-name">Tên nghề của nghệ nhân <span>*</span></label>
             <input
               ref={craftSelectRef}
@@ -303,8 +305,8 @@ export default function ArtisanCrafts() {
               maxLength={150}
               aria-required="true"
               value={craftName}
-              readOnly
-              placeholder="Chưa điền nghề trong Hồ sơ cá nhân"
+              onChange={(event) => setCraftName(event.target.value)}
+              placeholder="Nhập tên nghề truyền thống"
               disabled={isSaving}
             />
             <label className="artisan-craft-select-label" htmlFor="craft-start-year">Năm bắt đầu gắn bó</label>
@@ -358,16 +360,140 @@ export default function ArtisanCrafts() {
               placeholder="Chia sẻ giá trị văn hóa, ý nghĩa và cách gìn giữ..."
               disabled={isSaving}
             />
-            <button type="submit" disabled={isSaving || !craftName.trim()}>
-              <Plus size={16} />{isSaving ? "Đang lưu..." : "Thêm vào hồ sơ"}
+            <button type="submit" disabled={isSaving || !craftName.trim() || !craftCategory}>
+              <Plus size={16} />{isSaving ? "Đang gửi..." : "Gửi đề nghị"}
             </button>
           </form>
+          {requests.length > 0 && (
+            <div className="artisan-craft-preservation-note">
+              <BookOpen size={16} />
+              <span>
+                {requests.slice(0, 3).map((request) => (
+                  <div key={request.id}>
+                    <strong>{request.name}</strong> ({request.category || "Chưa chọn lĩnh vực"}): {request.status === "cho_duyet"
+                      ? "Chờ duyệt"
+                      : request.status === "da_duyet"
+                        ? "Đã duyệt"
+                        : `Từ chối${request.rejection_reason ? ` — ${request.rejection_reason}` : ""}`}
+                  </div>
+                ))}
+              </span>
+            </div>
+          )}
           <div className="artisan-craft-preservation-note">
             <BookOpen size={16} />
             <span>Kỹ thuật, nguồn gốc và giá trị gìn giữ được lấy từ danh mục nghề. Câu chuyện riêng của bạn có thể cập nhật tại <Link to={ROUTES.ARTISAN_PROFILE}>Hồ sơ cá nhân</Link>.</span>
           </div>
         </aside>
       </div>
+      {detailCraft && (
+        <div
+          className="artisan-craft-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDetailCraft(null);
+          }}
+        >
+          <section
+            className="artisan-craft-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="artisan-craft-modal-title"
+          >
+            <header className="artisan-craft-modal-heading">
+              <div>
+                <span className="artisan-crafts-eyebrow">THÔNG TIN DO ADMIN CUNG CẤP</span>
+                <h2 id="artisan-craft-modal-title">{detailCraft.name}</h2>
+              </div>
+              <button
+                ref={detailCloseRef}
+                className="artisan-craft-modal-close"
+                type="button"
+                onClick={() => setDetailCraft(null)}
+                aria-label="Đóng thông tin nghề"
+              >
+                <X size={19} />
+              </button>
+            </header>
+            <div className="artisan-craft-modal-body">
+              <div className="artisan-craft-modal-intro">
+                <div className="artisan-craft-modal-image">
+                  {detailCraft.image
+                    ? <img src={getProfileImageUrl(detailCraft.image)} alt={detailCraft.name} />
+                    : <Sprout size={38} aria-hidden="true" />}
+                </div>
+                <div>
+                  <span className="artisan-craft-tag">{detailCraft.category || "Nghề truyền thống"}</span>
+                  <p>{detailCraft.description || "Admin chưa cập nhật mô tả cho nghề này."}</p>
+                  <span className={`artisan-craft-status${isActiveCraft(detailCraft.status) ? " is-selected" : ""}`}>
+                    <CircleCheck size={14} />
+                    {isActiveCraft(detailCraft.status) ? "Đang hoạt động" : "Tạm ngưng"}
+                  </span>
+                </div>
+              </div>
+              <div className="artisan-craft-modal-details">
+                {detailCraft.origin && (
+                  <article>
+                    <h3>Lịch sử, nguồn gốc</h3>
+                    <p>{detailCraft.origin}</p>
+                  </article>
+                )}
+                {detailCraft.technique && (
+                  <article>
+                    <h3>Quy trình sản xuất</h3>
+                    <p>{detailCraft.technique}</p>
+                  </article>
+                )}
+                {detailCraft.cultural_value && (
+                  <article>
+                    <h3>Giá trị văn hóa</h3>
+                    <p>{detailCraft.cultural_value}</p>
+                  </article>
+                )}
+                {detailCraft.characteristics && (
+                  <article>
+                    <h3>Đặc trưng nghề</h3>
+                    <p>{detailCraft.characteristics}</p>
+                  </article>
+                )}
+                {(detailCraft.villages || detailCraft.location) && (
+                  <article>
+                    <h3>Làng nghề và địa điểm</h3>
+                    {detailCraft.villages && <p>{detailCraft.villages}</p>}
+                    {detailCraft.location && <p>{detailCraft.location}</p>}
+                  </article>
+                )}
+                {!detailCraft.origin && !detailCraft.technique && !detailCraft.cultural_value
+                  && !detailCraft.characteristics && !detailCraft.villages && !detailCraft.location && (
+                  <p className="artisan-craft-modal-empty">Admin chưa cập nhật thêm thông tin kỹ thuật cho nghề này.</p>
+                )}
+              </div>
+              {detailCraft.video && (
+                <section className="artisan-craft-modal-video-section" aria-label="Video do Admin cung cấp">
+                  <h3>Video do Admin cung cấp</h3>
+                  {detailYouTubeId ? (
+                    <iframe
+                      className="artisan-craft-modal-video-player"
+                      src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(detailYouTubeId)}`}
+                      title={`Video về ${detailCraft.name}`}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      className="artisan-craft-modal-video-player"
+                      src={detailCraft.video}
+                      controls
+                      preload="metadata"
+                    >
+                      Trình duyệt không hỗ trợ phát video.
+                    </video>
+                  )}
+                </section>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

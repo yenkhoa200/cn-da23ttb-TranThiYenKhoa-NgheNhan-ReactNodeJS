@@ -17,11 +17,12 @@ import { useArtisanToast } from "../../contexts/ArtisanToastContext.js";
 import { ROUTES } from "../../routes/path.js";
 import artisanCraftService from "../../services/artisanCraftService.js";
 import artisanExperienceService from "../../services/artisanExperienceService.js";
+import craftCategories from "../../utils/craftCategories.js";
 import "../../styles/ExperienceManagerPage.css";
 
 const initialForm = {
   title: "",
-  craft: "",
+  craftId: "",
   description: "",
   location: "",
   date: "",
@@ -33,6 +34,14 @@ const initialForm = {
   preparation: "",
   notes: "",
 };
+
+function getCraftCategory(craft) {
+  return craft.category?.trim() || "Khác";
+}
+
+function isActiveCraft(craft) {
+  return ["hoat_dong", "dang_hoat_dong", "active"].includes(String(craft.status || "").toLowerCase());
+}
 
 const guidance = [
   {
@@ -63,21 +72,31 @@ export default function ExperienceCreatePage() {
   const fileInputRef = useRef(null);
   const [form, setForm] = useState(initialForm);
   const [crafts, setCrafts] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [isLoadingCrafts, setIsLoadingCrafts] = useState(true);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [imageName, setImageName] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const notify = useArtisanToast();
+  const visibleCrafts = crafts.filter((craft) => (
+    getCraftCategory(craft) === selectedCategory
+      && String(craft.id) !== "other"
+      && String(craft.name || "").trim().toLowerCase() !== "khác"
+  ));
 
   useEffect(() => {
     let active = true;
     artisanCraftService.getAll()
       .then((items) => {
-        if (active) setCrafts(items.filter((item) => item.selected && item.status === "hoat_dong"));
+        if (active) setCrafts(items.filter(isActiveCraft));
       })
       .catch((error) => {
         if (active) notify(error.message, "error");
+      })
+      .finally(() => {
+        if (active) setIsLoadingCrafts(false);
       });
     return () => {
       active = false;
@@ -130,11 +149,19 @@ export default function ExperienceCreatePage() {
       form.preparation.trim() && `Vật liệu cần chuẩn bị: ${form.preparation.trim()}`,
       form.notes.trim() && `Lưu ý: ${form.notes.trim()}`,
     ].filter(Boolean).join("\n");
-    const selectedCraft = crafts.find((craft) => craft.name === form.craft.trim());
+    const isOtherCraft = form.craftId === "other";
+    const selectedCraft = isOtherCraft ? null : crafts.find((craft) => (
+      String(craft.id) === form.craftId && getCraftCategory(craft) === selectedCategory
+    ));
+    if (!selectedCraft && !isOtherCraft) {
+      notify("Vui lòng chọn một nghề truyền thống trong danh sách.", "error");
+      return;
+    }
+
     const activity = {
       title: form.title.trim(),
       craftId: selectedCraft?.id || null,
-      craftName: selectedCraft ? "" : form.craft.trim(),
+      craftName: isOtherCraft ? "Khác" : "",
       location: form.location.trim(),
       schedule: form.date && form.time ? `${form.date}T${form.time}` : "",
       duration: Number(form.duration),
@@ -206,20 +233,57 @@ export default function ExperienceCreatePage() {
                 <small>Tên rõ ràng, tối đa 120 ký tự.</small>
               </label>
               <label className="experience-field">
-                Nghề truyền thống liên quan <span>*</span>
-                <input
+                Lĩnh vực nghề <span>*</span>
+                <select
                   required
-                  list="experience-craft-options"
-                  value={form.craft}
-                  onChange={updateForm("craft")}
-                  placeholder="Chọn nghề có sẵn hoặc nhập nghề của bạn"
-                  maxLength={150}
-                />
-                <datalist id="experience-craft-options">
-                  {crafts.map((craft) => <option key={craft.id} value={craft.name} />)}
-                </datalist>
-                <small>Có thể chọn một nghề trong danh sách hoặc tự nhập nghề riêng.</small>
+                  value={selectedCategory}
+                  onChange={(event) => {
+                    setSelectedCategory(event.target.value);
+                    setForm((current) => ({ ...current, craftId: "" }));
+                  }}
+                  disabled={isLoadingCrafts}
+                >
+                  <option value="" disabled>
+                    {isLoadingCrafts ? "Đang tải danh sách lĩnh vực..." : "Chọn lĩnh vực nghề..."}
+                  </option>
+                  {craftCategories.map((category) => (
+                    <option value={category} key={category}>{category}</option>
+                  ))}
+                </select>
+                {!isLoadingCrafts && !crafts.length && (
+                  <small role="status">Chưa có nghề đang hoạt động; bạn vẫn có thể chọn “Khác”.</small>
+                )}
               </label>
+              <div className="experience-field">
+                <span id="experience-craft-label" className="experience-field-title">
+                  Nghề truyền thống liên quan <span>*</span>
+                </span>
+                <select
+                  required
+                  value={form.craftId}
+                  onChange={updateForm("craftId")}
+                  disabled={isLoadingCrafts || !selectedCategory}
+                >
+                  <option value="" disabled>
+                    {isLoadingCrafts
+                      ? "Đang tải danh sách nghề..."
+                      : !selectedCategory
+                        ? "Chọn lĩnh vực trước..."
+                          : visibleCrafts.length
+                            ? "Chọn nghề truyền thống..."
+                              : "Chưa có nghề trong lĩnh vực này..."}
+                  </option>
+                  {visibleCrafts.map((craft) => (
+                    <option value={craft.id} key={craft.id}>{craft.name}</option>
+                  ))}
+                  <option value="other">Khác</option>
+                </select>
+                <small>
+                  {selectedCategory && !isLoadingCrafts && !visibleCrafts.length
+                    ? "Chưa có nghề trong lĩnh vực này. Chọn “Khác” nếu nghề của bạn chưa có trong danh sách."
+                    : "Chọn một nghề trong lĩnh vực đã chọn hoặc chọn “Khác”."}
+                </small>
+              </div>
               <label className="experience-field">
                 Mô tả hoạt động <span>*</span>
                 <textarea
@@ -427,10 +491,10 @@ export default function ExperienceCreatePage() {
             <p><Info size={14} /> Lưu để hiển thị với du khách. Chọn lưu bản nháp nếu bạn muốn hoàn thiện nội dung sau.</p>
             <div>
               <Link className="experience-cancel-button" to={ROUTES.ARTISAN_EXPERIENCES}>Hủy</Link>
-              <button className="experience-cancel-button" type="submit" value="draft" formNoValidate disabled={isSaving}>
+              <button className="experience-cancel-button" type="submit" value="draft" formNoValidate disabled={isSaving || isLoadingCrafts}>
                 Lưu bản nháp
               </button>
-              <button className="experience-primary-button" type="submit" value="published" disabled={isSaving}>
+              <button className="experience-primary-button" type="submit" value="published" disabled={isSaving || isLoadingCrafts}>
                 <Upload size={13} /> Lưu
               </button>
             </div>
